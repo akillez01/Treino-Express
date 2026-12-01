@@ -30,8 +30,10 @@ services:
         sync: false
       - key: APP_DB_PASSWORD
         sync: false
+      # Key Value "treino-express-redis" (red-dbs4tcgn74is738s2480), mesma
+      # região. URL interna: sem tráfego externo e sem auth interna ligada.
       - key: REDIS_URL
-        sync: false
+        value: redis://red-dbs4tcgn74is738s2480:6379
       - key: JWT_SECRET
         sync: false
       - key: SPOTIFY_CLIENT_ID
