@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.security import create_access_token
@@ -99,7 +100,37 @@ async def _verify_google_credential(credential: str) -> dict[str, str]:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "A conta Google não pertence ao domínio permitido."
         )
-    return {"email": email.strip().casefold()}
+    email = email.strip().casefold()
+    nome = claims.get("name")
+    if not isinstance(nome, str) or not nome.strip():
+        nome = email.split("@", 1)[0]
+    return {"email": email, "nome": nome.strip()[:120]}
+
+
+async def _buscar_alunos_por_email(academia_id: uuid.UUID, email: str) -> list[Aluno]:
+    async with tenant_session(str(academia_id)) as db:
+        await db.execute(text("SET TRANSACTION READ ONLY"))
+        return list((await db.scalars(select(Aluno).where(func.lower(Aluno.email) == email))).all())
+
+
+async def _cadastrar_aluno_google(academia_id: uuid.UUID, claims: dict[str, str]) -> list[Aluno]:
+    """Cria o aluno pela sessão tenant-scoped (o RLS garante que só entra na
+    academia da sessão). Corrida com outro login simultâneo cai na unique
+    (academia_id, email): nesse caso relê o aluno que o outro request criou."""
+    try:
+        async with tenant_session(str(academia_id)) as db:
+            aluno = Aluno(
+                academia_id=academia_id,
+                nome=claims["nome"],
+                email=claims["email"],
+                mensalidade_centavos=0,
+                situacao="pendente",
+            )
+            db.add(aluno)
+            await db.flush()
+        return [aluno]
+    except IntegrityError:
+        return await _buscar_alunos_por_email(academia_id, claims["email"])
 
 
 @router.post("/google", response_model=TokenOut)
@@ -122,11 +153,9 @@ async def login_google(body: GoogleCredentialIn) -> TokenOut:
 
     # A sessão define o tenant via SET LOCAL antes da consulta. Não há
     # conexão privilegiada nem leitura global que contorne o RLS.
-    async with tenant_session(str(academia_id)) as db:
-        await db.execute(text("SET TRANSACTION READ ONLY"))
-        alunos = (
-            await db.scalars(select(Aluno).where(func.lower(Aluno.email) == claims["email"]))
-        ).all()
+    alunos = await _buscar_alunos_por_email(academia_id, claims["email"])
+    if not alunos and settings.google_self_signup:
+        alunos = await _cadastrar_aluno_google(academia_id, claims)
     if not alunos:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,

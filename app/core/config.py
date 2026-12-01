@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     # somente nesta academia explicitamente configurada. Nunca usa a role de
     # migrations para fazer uma busca global.
     google_default_academia_id: str = ""
+    # Autocadastro: e-mail Google verificado sem aluno vira aluno da academia
+    # padrão, com situação 'pendente' até o gestor acertar plano e mensalidade.
+    google_self_signup: bool = False
 
     # Endereço público da API (vai dentro do QR) e do frontend (destino do scan).
     public_api_url: str = "http://127.0.0.1:8000"

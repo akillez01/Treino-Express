@@ -26,3 +26,6 @@ htmlcov/
 
 .env.prod
 .neon
+
+# credenciais OAuth baixadas do Google Cloud
+client_secret_*.json
