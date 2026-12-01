@@ -3,14 +3,18 @@
 /* eslint-disable @next/next/no-img-element -- capas da biblioteca vêm de CDN */
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  adicionarExercicioTreino,
   concluirExercicio,
   iniciarDescanso,
   registrarSerie,
+  removerExercicio,
   type Anuncio,
   type Exercicio,
   type Treino,
 } from "@/lib/api";
 import { capaExercicio } from "@/lib/exercicioGuia";
+import AjusteSheet from "./ajuste";
+import BuscaExercicio from "./_components/BuscaExercicio";
 import { ExercicioFigura, Visualizador } from "./_components/ExercicioFigura";
 import { Resumo } from "./execucao";
 import e from "./execucao.module.css";
@@ -80,6 +84,7 @@ export default function ExecucaoFicha({ treino: inicial, onSair }: { treino: Tre
   const [final, setFinal] = useState(false);
   const [vendoGuia, setVendoGuia] = useState(false);
   const [vendoLista, setVendoLista] = useState(false);
+  const [ajustando, setAjustando] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
 
   const ex = treino.exercicios[idx];
@@ -193,6 +198,18 @@ export default function ExecucaoFicha({ treino: inicial, onSair }: { treino: Tre
     setCarga(String(novo).replace(".", ","));
   };
 
+  // Depois de editar (ajustar, trocar, tirar ou pôr exercício), continua no
+  // mesmo exercício; se ele saiu do treino, vai para o primeiro pendente.
+  function aplicarEdicao(novo: Treino) {
+    const atualId = ex.exercicio_id;
+    setTreino(novo);
+    const mesmo = novo.exercicios.findIndex((x) => x.exercicio_id === atualId && !x.concluido);
+    const pendente = novo.exercicios.findIndex((x) => !x.concluido);
+    if (mesmo >= 0) setIdx(mesmo);
+    else if (pendente >= 0) setIdx(pendente);
+    else setFinal(true);
+  }
+
   if (final) return <Resumo treino={treino} onSair={onSair} />;
 
   const proximo = descanso?.tipo === "aparelho" ? treino.exercicios[descanso.proximo] : null;
@@ -205,13 +222,13 @@ export default function ExecucaoFicha({ treino: inicial, onSair }: { treino: Tre
             ←
           </button>
           <div className={e.headTxt}>
-            <div className={e.title}>Treino {treino.ficha_letra}</div>
+            <div className={e.title}>{treino.ficha_letra ? `Treino ${treino.ficha_letra}` : "Meu treino"}</div>
             <div className={e.sub}>
               {concluidos} de {treino.exercicios.length} aparelhos
             </div>
           </div>
           <button className={s.verFicha} onClick={() => setVendoLista(true)}>
-            Ver ficha
+            {treino.ficha_letra ? "Ver ficha" : "Exercícios"}
           </button>
         </header>
 
@@ -279,9 +296,14 @@ export default function ExecucaoFicha({ treino: inicial, onSair }: { treino: Tre
                     {ex.musculos?.[0] && <small>{ex.musculos.slice(0, 2).join(" · ")}</small>}
                   </div>
                 </div>
-                <button className={s.comoFazer} onClick={() => setVendoGuia(true)} aria-haspopup="dialog">
-                  Como fazer
-                </button>
+                <div className={s.acoesCard}>
+                  <button className={s.comoFazer} onClick={() => setVendoGuia(true)} aria-haspopup="dialog">
+                    Como fazer
+                  </button>
+                  <button className={s.comoFazer} onClick={() => setAjustando(true)} aria-haspopup="dialog">
+                    ⚙ Ajustar
+                  </button>
+                </div>
               </div>
 
               {total > 1 && (
@@ -383,7 +405,17 @@ export default function ExecucaoFicha({ treino: inicial, onSair }: { treino: Tre
             setIdx(n);
             setVendoLista(false);
           }}
+          onEditar={aplicarEdicao}
           onFechar={() => setVendoLista(false)}
+        />
+      )}
+      {ajustando && (
+        <AjusteSheet
+          treinoId={treino.treino_id}
+          ex={ex}
+          podeRemover={treino.exercicios.length > 1}
+          onTreino={(t) => aplicarEdicao(t)}
+          onFechar={() => setAjustando(false)}
         />
       )}
     </main>
@@ -470,13 +502,31 @@ function ListaFicha({
   treino,
   atual,
   onEscolher,
+  onEditar,
   onFechar,
 }: {
   treino: Treino;
   atual: number;
   onEscolher: (n: number) => void;
+  onEditar: (t: Treino) => void;
   onFechar: () => void;
 }) {
+  const [adicionando, setAdicionando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function editar(acao: () => Promise<Treino>) {
+    setOcupado(true);
+    setErro(null);
+    try {
+      onEditar(await acao());
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Não foi possível alterar o treino");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && onFechar();
     window.addEventListener("keydown", onKey);
@@ -484,14 +534,20 @@ function ListaFicha({
   }, [onFechar]);
   return (
     <div className={s.fundo} onClick={onFechar}>
-      <div className={s.lista} role="dialog" aria-modal="true" aria-label={`Treino ${treino.ficha_letra}`} onClick={(ev) => ev.stopPropagation()}>
+      <div
+        className={s.lista}
+        role="dialog"
+        aria-modal="true"
+        aria-label={treino.ficha_letra ? `Treino ${treino.ficha_letra}` : "Meu treino"}
+        onClick={(ev) => ev.stopPropagation()}
+      >
         <div className={s.listaTopo}>
-          <b>Treino {treino.ficha_letra}</b>
+          <b>{treino.ficha_letra ? `Treino ${treino.ficha_letra}` : "Meu treino"}</b>
           <button onClick={onFechar} aria-label="Fechar">
             ✕
           </button>
         </div>
-        <p className={s.depois}>Aparelho ocupado? Escolha outro e volte depois.</p>
+        <p className={s.depois}>Aparelho ocupado? Escolha outro e volte depois. Você também pode tirar ou pôr exercícios.</p>
         <ol>
           {treino.exercicios.map((x, n) => {
             const capa = capaExercicio(x.imagem_url, x.imagens);
@@ -509,10 +565,38 @@ function ListaFicha({
                   </span>
                   <span className={s.linhaStatus}>{x.concluido ? "✓" : n === atual ? "agora" : ""}</span>
                 </button>
+                {!x.concluido && treino.exercicios.length > 1 && (
+                  <button
+                    type="button"
+                    className={s.tirar}
+                    disabled={ocupado}
+                    aria-label={`Tirar ${x.nome} do treino`}
+                    onClick={() => editar(() => removerExercicio(treino.treino_id, x.ordem))}
+                  >
+                    ✕
+                  </button>
+                )}
               </li>
             );
           })}
         </ol>
+        {erro && <p className={s.erroLista}>{erro}</p>}
+        {adicionando ? (
+          <div className={s.adicionar}>
+            <BuscaExercicio
+              autoFocus
+              jaEscolhidos={treino.exercicios.map((x) => x.exercicio_id ?? "")}
+              onEscolher={(novo) => {
+                setAdicionando(false);
+                void editar(() => adicionarExercicioTreino(treino.treino_id, novo.id));
+              }}
+            />
+          </div>
+        ) : (
+          <button type="button" className={s.adicionarBtn} disabled={ocupado} onClick={() => setAdicionando(true)}>
+            + Adicionar exercício
+          </button>
+        )}
       </div>
     </div>
   );

@@ -848,3 +848,18 @@ export async function entrarDemo(perfil: "aluno" | "gestor" | "anunciante"): Pro
   if (!res.ok) throw new ApiError("Demonstração indisponível no momento.", res.status);
   return (await res.json()) as SessaoDemo;
 }
+
+// ---------------- Treino montado / editado pelo aluno ----------------
+export const buscarExerciciosAluno = (q: string) =>
+  api<CatalogoExercicio[]>("aluno", `/v1/exercicios?q=${encodeURIComponent(q)}&limite=20`);
+export const montarTreino = (exercicioIds: string[]) =>
+  api<Treino>("aluno", "/v1/treinos/montar", { method: "POST", body: JSON.stringify({ exercicio_ids: exercicioIds }) });
+export const adicionarExercicioTreino = (treinoId: string, exercicioId: string) =>
+  api<Treino>("aluno", `/v1/treinos/${treinoId}/exercicios`, {
+    method: "POST",
+    body: JSON.stringify({ exercicio_id: exercicioId }),
+  });
+
+/** Link curto do app do Spotify (spotify.link/…) -> tipo e id. */
+export const resolverLinkSpotify = (url: string) =>
+  api<{ tipo: "track" | "playlist" | "album"; id: string }>("aluno", `/v1/spotify/resolver?url=${encodeURIComponent(url)}`);

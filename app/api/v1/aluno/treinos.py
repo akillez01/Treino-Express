@@ -7,6 +7,7 @@ from app.api.deps import get_current_aluno, get_tenant_db
 from app.core.redis import get_redis
 from app.core.security import TokenPayload
 from app.schemas.treino import (
+    AdicionarExercicioIn,
     AjusteIn,
     AlternativaOut,
     AnuncioStubOut,
@@ -14,12 +15,46 @@ from app.schemas.treino import (
     ExercicioConcluidoOut,
     GerarTreinoIn,
     IniciarDescansoIn,
+    MontarTreinoIn,
     TreinoOut,
     TrocarIn,
 )
 from app.services import ads_service, treino_service, tv_events
 
 router = APIRouter(prefix="/treinos", tags=["treinos"])
+
+
+async def treino_do_aluno(
+    treino_id: UUID,
+    db: AsyncSession = Depends(get_tenant_db),
+    aluno: TokenPayload = Depends(get_current_aluno),
+) -> UUID:
+    """Toda rota /treinos/{treino_id} passa por aqui: além do RLS (academia),
+    o treino precisa ser do aluno do token."""
+    await treino_service.garantir_dono(db, treino_id, aluno.aluno_id)
+    return treino_id
+
+
+@router.post("/montar", response_model=TreinoOut)
+async def montar_treino_rota(
+    body: MontarTreinoIn,
+    db: AsyncSession = Depends(get_tenant_db),
+    aluno: TokenPayload = Depends(get_current_aluno),
+) -> TreinoOut:
+    return await treino_service.montar_treino_personalizado(
+        db, academia_id=aluno.academia_id, aluno_id=aluno.aluno_id, exercicio_ids=body.exercicio_ids
+    )
+
+
+@router.post("/{treino_id}/exercicios", response_model=TreinoOut)
+async def adicionar_exercicio_rota(
+    body: AdicionarExercicioIn,
+    treino_id: UUID = Depends(treino_do_aluno),
+    db: AsyncSession = Depends(get_tenant_db),
+) -> TreinoOut:
+    return await treino_service.adicionar_exercicio(
+        db, treino_id=treino_id, exercicio_id=body.exercicio_id
+    )
 
 
 @router.post("/gerar", response_model=TreinoOut)
@@ -43,6 +78,7 @@ async def iniciar_descanso_rota(
     body: IniciarDescansoIn,
     db: AsyncSession = Depends(get_tenant_db),
     aluno: TokenPayload = Depends(get_current_aluno),
+    _dono: UUID = Depends(treino_do_aluno),
 ) -> DescansoOut:
     descanso = await treino_service.registrar_descanso(
         db, academia_id=aluno.academia_id, treino_id=treino_id, ordem=body.ordem
@@ -73,6 +109,7 @@ async def concluir_exercicio_rota(
     ordem: int,
     db: AsyncSession = Depends(get_tenant_db),
     aluno: TokenPayload = Depends(get_current_aluno),
+    _dono: UUID = Depends(treino_do_aluno),
 ) -> ExercicioConcluidoOut:
     return await treino_service.concluir_exercicio(db, treino_id=treino_id, ordem=ordem)
 
@@ -82,6 +119,7 @@ async def obter_treino_rota(
     treino_id: UUID,
     db: AsyncSession = Depends(get_tenant_db),
     aluno: TokenPayload = Depends(get_current_aluno),
+    _dono: UUID = Depends(treino_do_aluno),
 ) -> TreinoOut:
     return await treino_service.montar_treino(db, treino_id)
 
@@ -93,6 +131,7 @@ async def ajustar_exercicio_rota(
     body: AjusteIn,
     db: AsyncSession = Depends(get_tenant_db),
     aluno: TokenPayload = Depends(get_current_aluno),
+    _dono: UUID = Depends(treino_do_aluno),
 ) -> TreinoOut:
     return await treino_service.ajustar_exercicio(db, treino_id=treino_id, ordem=ordem, ajuste=body)
 
@@ -103,6 +142,7 @@ async def alternativas_rota(
     ordem: int,
     db: AsyncSession = Depends(get_tenant_db),
     aluno: TokenPayload = Depends(get_current_aluno),
+    _dono: UUID = Depends(treino_do_aluno),
 ) -> list[AlternativaOut]:
     return await treino_service.alternativas(db, treino_id=treino_id, ordem=ordem)
 
@@ -114,6 +154,7 @@ async def trocar_exercicio_rota(
     body: TrocarIn,
     db: AsyncSession = Depends(get_tenant_db),
     aluno: TokenPayload = Depends(get_current_aluno),
+    _dono: UUID = Depends(treino_do_aluno),
 ) -> TreinoOut:
     return await treino_service.trocar_exercicio(
         db, treino_id=treino_id, ordem=ordem, exercicio_id=body.exercicio_id
@@ -126,5 +167,6 @@ async def remover_exercicio_rota(
     ordem: int,
     db: AsyncSession = Depends(get_tenant_db),
     aluno: TokenPayload = Depends(get_current_aluno),
+    _dono: UUID = Depends(treino_do_aluno),
 ) -> TreinoOut:
     return await treino_service.remover_exercicio(db, treino_id=treino_id, ordem=ordem)

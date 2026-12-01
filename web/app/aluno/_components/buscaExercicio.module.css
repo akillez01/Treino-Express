@@ -1,0 +1,110 @@
+.busca {
+  display: grid;
+  gap: 8px;
+}
+
+.input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.dica {
+  margin: 0;
+  color: var(--ink-66);
+  font-size: 12px;
+}
+
+.lista {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+}
+
+.item:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.item:disabled {
+  opacity: 0.5;
+}
+
+.foto {
+  flex: none;
+  width: 64px;
+  height: 46px;
+  border-radius: 10px;
+  background: #1b1d21;
+  overflow: hidden;
+}
+
+.foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.txt {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.txt b,
+.txt small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.txt b {
+  font-size: 14px;
+}
+
+.txt small {
+  color: var(--ink-66);
+  font-size: 11px;
+}
+
+.mais {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-on);
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

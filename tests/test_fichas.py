@@ -259,3 +259,68 @@ async def test_mover_dia_de_uma_divisao_para_outra(client, duas_academias, admin
     assert [d["dias"] for d in r.json()["divisoes"]] == [[1, 3, 5], [2, 4, 6]]
     r = await client.get(f"/v1/academia/alunos/{a['aluno_a']}/ficha", headers=h)
     assert [d["dias"] for d in r.json()["divisoes"]] == [[1, 3, 5], [2, 4, 6]]
+
+
+@pytest.mark.asyncio
+async def test_aluno_monta_edita_e_so_mexe_no_proprio_treino(
+    client, duas_academias, admin_sessionmaker
+):
+    a = duas_academias
+    h = auth_header(a["token_a"])
+    ex = await _ids(admin_sessionmaker, "Esteira", "Agachamento Hack", "Prancha", "Abdutora")
+
+    r = await client.get("/v1/exercicios", params={"q": "agach hack"}, headers=h)
+    assert r.status_code == 200 and r.json()[0]["nome"] == "Agachamento Hack"
+
+    r = await client.post(
+        "/v1/treinos/montar",
+        json={"exercicio_ids": [ex["Agachamento Hack"], ex["Esteira"]]},
+        headers=h,
+    )
+    assert r.status_code == 200, r.text
+    treino = r.json()
+    hack, esteira = treino["exercicios"]
+    assert hack["series_total"] == 4 and hack["repeticoes"] == "10"  # série padrão 4x10
+    assert esteira["duracao_s"] == 900 and esteira["series_total"] is None
+    tid = treino["treino_id"]
+
+    r = await client.post(
+        f"/v1/treinos/{tid}/exercicios", json={"exercicio_id": ex["Prancha"]}, headers=h
+    )
+    assert [e["nome"] for e in r.json()["exercicios"]][-1] == "Prancha"
+    assert r.json()["exercicios"][-1]["duracao_s"] == 30
+    r = await client.delete(f"/v1/treinos/{tid}/exercicio/2", headers=h)
+    assert len(r.json()["exercicios"]) == 2
+
+    # outro aluno da mesma academia não enxerga nem altera
+    async with admin_sessionmaker() as s, s.begin():
+        outro = (
+            await s.execute(
+                text(
+                    "INSERT INTO alunos (academia_id, nome, email, mensalidade_centavos) "
+                    "VALUES (:a, 'Outro', :e, 0) RETURNING id"
+                ),
+                {"a": a["academia_a"], "e": f"outro-{tid[:8]}@teste.com"},
+            )
+        ).scalar_one()
+    from app.core.security import create_access_token
+
+    h2 = auth_header(
+        create_access_token(
+            subject=str(outro), type="aluno", academia_id=a["academia_a"], aluno_id=outro
+        )
+    )
+    assert (await client.get(f"/v1/treinos/{tid}", headers=h2)).status_code == 404
+    r = await client.post(
+        f"/v1/treinos/{tid}/exercicios", json={"exercicio_id": ex["Abdutora"]}, headers=h2
+    )
+    assert r.status_code == 404
+    assert (await client.delete(f"/v1/treinos/{tid}/exercicio/1", headers=h2)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_treino_rapido_vem_serie_por_serie(client, duas_academias):
+    h = auth_header(duas_academias["token_a"])
+    r = await client.post("/v1/treinos/gerar", json={"minutos": 30, "foco": "pernas"}, headers=h)
+    assert r.status_code == 200
+    assert all(e["series_total"] or e["duracao_s"] for e in r.json()["exercicios"])

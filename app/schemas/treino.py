@@ -89,3 +89,11 @@ class AlternativaOut(BaseModel):
 
 class TrocarIn(BaseModel):
     exercicio_id: UUID
+
+
+class MontarTreinoIn(BaseModel):
+    exercicio_ids: list[UUID] = Field(min_length=1, max_length=20)
+
+
+class AdicionarExercicioIn(BaseModel):
+    exercicio_id: UUID

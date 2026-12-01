@@ -8,11 +8,13 @@ import {
   bibliotecaJukebox,
   getAppToken,
   playlistsBiblioteca,
+  resolverLinkSpotify,
   type FaixaBiblioteca,
   type PlaylistBiblioteca,
 } from "@/lib/api";
 import {
   lerSelecaoSpotify,
+  selecionarDeLink,
   selecionarFaixaSpotify,
   selecionarPlaylistSpotify,
   type SpotifySelection,
@@ -80,6 +82,8 @@ export default function PlayerFlutuante() {
   const hostRef = useRef<HTMLDivElement>(null);
   const ctrlRef = useRef<EmbedController | null>(null);
   const tocarAoCarregar = useRef(false);
+  const [link, setLink] = useState("");
+  const [erroLink, setErroLink] = useState<string | null>(null);
 
   // seleção atual (salva no aparelho) e trocas feitas na Jukebox
   useEffect(() => {
@@ -222,6 +226,47 @@ export default function PlayerFlutuante() {
             Abrir no app
           </a>
         </p>
+
+        <form
+          className={s.colar}
+          onSubmit={async (ev) => {
+            ev.preventDefault();
+            setErroLink(null);
+            if (selecionarDeLink(link, "Do seu Spotify")) {
+              setLink("");
+              return;
+            }
+            // link curto do app (spotify.link/…): o servidor descobre o destino
+            if (/spotify\.link|spoti\.fi|spotify\.app\.link/.test(link)) {
+              try {
+                const r = await resolverLinkSpotify(link.trim());
+                selecionarDeLink(`https://open.spotify.com/${r.tipo}/${r.id}`, "Do seu Spotify");
+                setLink("");
+                return;
+              } catch (e) {
+                setErroLink(e instanceof Error ? e.message : "Não consegui abrir esse link.");
+                return;
+              }
+            }
+            setErroLink("Cole um link de playlist, música ou álbum do Spotify.");
+          }}
+        >
+          <label htmlFor="link-spotify">Suas playlists do Spotify</label>
+          <div>
+            <input
+              id="link-spotify"
+              value={link}
+              onChange={(ev) => setLink(ev.target.value)}
+              placeholder="Cole o link (Compartilhar → Copiar link)"
+              inputMode="url"
+              autoComplete="off"
+            />
+            <button type="submit" disabled={!link.trim()}>
+              Tocar
+            </button>
+          </div>
+          {erroLink && <small className={s.erro}>{erroLink}</small>}
+        </form>
 
         {biblio && biblio.playlists.length > 0 && (
           <>

@@ -189,9 +189,9 @@ export default function SpotifySdkPlayer({
     if (!connected || !selection || !deviceRef.current) return;
     const device = deviceRef.current;
     const body =
-      selection.tipo === "playlist"
-        ? { context_uri: `spotify:playlist:${selection.id}` }
-        : { uris: [`spotify:track:${selection.id}`] };
+      selection.tipo === "track"
+        ? { uris: [`spotify:track:${selection.id}`] }
+        : { context_uri: `spotify:${selection.tipo}:${selection.id}` };
     playbackWithRefresh(`/v1/me/player/play?device_id=${encodeURIComponent(device)}`, body).catch((err: unknown) => {
       if (err instanceof Error) setErro(err.message);
     });

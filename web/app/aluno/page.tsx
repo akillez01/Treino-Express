@@ -5,9 +5,9 @@ import Link from "next/link";
 import { gerarTreino, getAppToken, useGoogleLoginConfig, type Treino } from "@/lib/api";
 import AlunoTabs from "./_components/AlunoTabs";
 import GoogleLogin from "./_components/GoogleLogin";
-import Execucao from "./execucao";
 import ExecucaoFicha from "./execucaoFicha";
 import MinhaFicha from "./_components/MinhaFicha";
+import MontarTreino from "./_components/MontarTreino";
 import s from "./aluno.module.css";
 
 const FOCOS = [
@@ -27,6 +27,7 @@ export default function Home() {
   const [treino, setTreino] = useState<Treino | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [montando, setMontando] = useState(false);
   const { config: googleConfig, carregando: carregandoLogin } = useGoogleLoginConfig();
   const [autenticado, setAutenticado] = useState(false);
   const atual = FOCOS.find((f) => f.id === foco)!;
@@ -53,12 +54,8 @@ export default function Home() {
     }
   }
 
-  if (treino)
-    return treino.ficha_letra ? (
-      <ExecucaoFicha treino={treino} onSair={() => setTreino(null)} />
-    ) : (
-      <Execucao treino={treino} onSair={() => setTreino(null)} />
-    );
+  // todo treino (ficha, rápido ou montado) roda série por série
+  if (treino) return <ExecucaoFicha treino={treino} onSair={() => setTreino(null)} />;
   const logado = !googleConfig?.enabled || autenticado;
 
   return (
@@ -134,6 +131,20 @@ export default function Home() {
         {!googleConfig?.enabled || autenticado ? <button className={s.cta} onClick={gerar} disabled={carregando}>
           {carregando ? "Gerando..." : "Gerar Treino →"}
         </button> : null}
+        {logado && (
+          <button className={s.montarLink} onClick={() => setMontando(true)}>
+            ✎ Montar meu treino escolhendo os exercícios
+          </button>
+        )}
+        {montando && (
+          <MontarTreino
+            onFechar={() => setMontando(false)}
+            onIniciar={(t) => {
+              setMontando(false);
+              setTreino(t);
+            }}
+          />
+        )}
         {erro && <p className={s.summary}>{erro}</p>}
         {(!googleConfig?.enabled || autenticado) && <Link href="/aluno/jukebox" className={s.jukeLink}>
           ♪ Pedir música na jukebox

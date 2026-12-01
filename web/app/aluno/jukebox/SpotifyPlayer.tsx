@@ -10,7 +10,7 @@ const SPOTIFY_SELECTION_EVENT = "treino-express:spotify-selection";
 export type SpotifySelection = {
   id: string;
   titulo?: string;
-  tipo: "track" | "playlist";
+  tipo: "track" | "playlist" | "album";
 };
 
 function salvarSelecao(selecao: SpotifySelection) {
@@ -28,13 +28,32 @@ export function selecionarPlaylistSpotify(spotifyId: string, titulo?: string) {
   salvarSelecao({ id: spotifyId, titulo, tipo: "playlist" });
 }
 
+/** Link copiado do app do Spotify (Compartilhar → Copiar link) ou URI spotify:... */
+export function selecaoDeLink(texto: string): SpotifySelection | null {
+  const t = texto.trim();
+  const m =
+    /open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|playlist|album)\/([A-Za-z0-9]{10,40})/.exec(t) ??
+    /^spotify:(track|playlist|album):([A-Za-z0-9]{10,40})$/.exec(t);
+  return m ? { tipo: m[1] as SpotifySelection["tipo"], id: m[2] } : null;
+}
+
+export function selecionarDeLink(texto: string, titulo?: string): boolean {
+  const sel = selecaoDeLink(texto);
+  if (!sel) return false;
+  salvarSelecao({ ...sel, titulo });
+  return true;
+}
+
 export function lerSelecaoSpotify(): SpotifySelection | null {
   if (typeof window === "undefined") return null;
   const guardado = window.localStorage.getItem(SPOTIFY_TRACK_STORAGE_KEY);
   if (!guardado) return null;
   try {
     const selecao = JSON.parse(guardado) as Partial<SpotifySelection>;
-    if (typeof selecao.id === "string" && (selecao.tipo === "track" || selecao.tipo === "playlist")) {
+    if (
+      typeof selecao.id === "string" &&
+      (selecao.tipo === "track" || selecao.tipo === "playlist" || selecao.tipo === "album")
+    ) {
       return { id: selecao.id, titulo: selecao.titulo, tipo: selecao.tipo };
     }
   } catch {
@@ -52,7 +71,7 @@ export default function SpotifyPlayer({
   spotifyId?: string | null;
   titulo?: string;
   compacto?: boolean;
-  tipo?: "track" | "playlist";
+  tipo?: "track" | "playlist" | "album";
 }) {
   const [id, setId] = useState<string | null>(spotifyId ?? null);
 

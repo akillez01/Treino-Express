@@ -1,3 +1,5 @@
+import re
+from collections import Counter
 from datetime import UTC
 from uuid import UUID
 
@@ -25,6 +27,48 @@ def calcular_qtd_exercicios(minutos: int) -> int:
     return min(max(round(minutos / 9), 3), 6)
 
 
+_SERIES_TEMPO = re.compile(r"^\s*(\d+)\s*x\s*(\d+)\s*s", re.I)
+_SERIES_REPS = re.compile(r"^\s*(\d+)\s*x\s*(\d+)", re.I)
+_MINUTOS = re.compile(r"(\d+)\s*min", re.I)
+
+
+def prescricao_padrao(ex: Exercicio) -> tuple[int | None, str | None, int | None]:
+    """(séries, repetições, duração em s) a partir de `series_padrao` do catálogo,
+    para o treino rápido e o montado rodarem série por série como a ficha."""
+    texto = ex.series_padrao or ""
+    if m := _SERIES_TEMPO.match(texto):
+        return int(m[1]), None, int(m[2])
+    if m := _SERIES_REPS.match(texto):
+        return int(m[1]), m[2], None
+    if m := _MINUTOS.search(texto):
+        return None, None, int(m[1]) * 60
+    if ex.tipo == "cardio":
+        return None, None, 600
+    return 3, "12", None
+
+
+def _novo_item(treino_id: UUID, ex: Exercicio, ordem: int) -> TreinoExercicio:
+    series, reps, duracao = prescricao_padrao(ex)
+    return TreinoExercicio(
+        treino_id=treino_id,
+        exercicio_id=ex.id,
+        ordem=ordem,
+        series=ex.series_padrao,
+        carga=ex.carga_sugerida,
+        series_total=series,
+        repeticoes=reps,
+        duracao_s=duracao,
+    )
+
+
+async def garantir_dono(db: AsyncSession, treino_id: UUID, aluno_id: UUID | None) -> Treino:
+    """O RLS isola a academia; aqui garantimos que o treino é deste aluno."""
+    treino = await db.get(Treino, treino_id)
+    if treino is None or treino.aluno_id != aluno_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Treino não encontrado")
+    return treino
+
+
 async def gerar_treino(
     db: AsyncSession, *, academia_id: UUID, aluno_id: UUID, minutos: int, foco: str
 ) -> TreinoOut:
@@ -50,17 +94,72 @@ async def gerar_treino(
     await db.flush()  # popula treino.id sem commitar (commit é feito por get_tenant_db)
 
     for ordem, exercicio in enumerate(exercicios_catalogo, start=1):
-        db.add(
-            TreinoExercicio(
-                treino_id=treino.id,
-                exercicio_id=exercicio.id,
-                ordem=ordem,
-                series=exercicio.series_padrao,
-                carga=exercicio.carga_sugerida,
-            )
-        )
+        db.add(_novo_item(treino.id, exercicio, ordem))
     await db.flush()
     return await montar_treino(db, treino.id)
+
+
+async def _exercicios_validos(db: AsyncSession, ids: list[UUID]) -> dict[UUID, Exercicio]:
+    encontrados = {
+        ex.id: ex
+        for ex in (
+            await db.execute(
+                select(Exercicio).where(Exercicio.id.in_(ids), Exercicio.ativo.is_(True))
+            )
+        ).scalars()
+    }
+    if faltando := set(ids) - encontrados.keys():
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"Exercício não encontrado: {sorted(map(str, faltando))[0]}",
+        )
+    return encontrados
+
+
+async def montar_treino_personalizado(
+    db: AsyncSession, *, academia_id: UUID, aluno_id: UUID, exercicio_ids: list[UUID]
+) -> TreinoOut:
+    """Treino montado pelo próprio aluno, na ordem escolhida."""
+    catalogo = await _exercicios_validos(db, exercicio_ids)
+    escolhidos = [catalogo[i] for i in exercicio_ids]
+    focos = Counter(ex.foco for ex in escolhidos if ex.foco != "cardio")
+    minutos = 0
+    for ex in escolhidos:
+        series, _, duracao = prescricao_padrao(ex)
+        minutos += (duracao or 600) / 60 if not series else series * (40 + 60) / 60
+    treino = Treino(
+        academia_id=academia_id,
+        aluno_id=aluno_id,
+        minutos_disponiveis=min(max(round(minutos), 15), 60),
+        foco=focos.most_common(1)[0][0] if focos else "cardio",
+    )
+    db.add(treino)
+    await db.flush()
+    for ordem, ex in enumerate(escolhidos, start=1):
+        db.add(_novo_item(treino.id, ex, ordem))
+    await db.flush()
+    return await montar_treino(db, treino.id)
+
+
+async def adicionar_exercicio(
+    db: AsyncSession, *, treino_id: UUID, exercicio_id: UUID
+) -> TreinoOut:
+    """Acrescenta um exercício ao fim de qualquer treino (rápido, montado ou da ficha)."""
+    ex = (await _exercicios_validos(db, [exercicio_id]))[exercicio_id]
+    ultima = (
+        await db.execute(
+            select(func.max(TreinoExercicio.ordem)).where(TreinoExercicio.treino_id == treino_id)
+        )
+    ).scalar_one_or_none()
+    if (ultima or 0) >= 40:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Treino já tem exercícios demais")
+    treino = await db.get(Treino, treino_id)
+    item = _novo_item(treino_id, ex, (ultima or 0) + 1)
+    if treino is not None and treino.concluido_em is not None:
+        treino.concluido_em = None  # voltou a ter exercício pendente
+    db.add(item)
+    await db.flush()
+    return await montar_treino(db, treino_id)
 
 
 async def montar_treino(db: AsyncSession, treino_id: UUID) -> TreinoOut:
@@ -263,8 +362,14 @@ async def trocar_exercicio(
     te.exercicio_id = novo.id
     te.series = novo.series_padrao
     te.carga = novo.carga_sugerida
-    te.descanso_segundos = None
     te.concluido_em = None
+    # o exercício novo traz a própria prescrição; nome e aparelho da ficha não valem mais
+    te.series_total, te.repeticoes, te.duracao_s = prescricao_padrao(novo)
+    te.series_feitas = 0
+    te.nome_exibicao = None
+    te.aparelho = None
+    if treino.ficha_divisao_id is None:
+        te.descanso_segundos = None
     await db.flush()
     return await montar_treino(db, treino_id)
 

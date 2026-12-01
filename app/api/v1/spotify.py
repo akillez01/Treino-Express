@@ -1,12 +1,16 @@
 """OAuth PKCE do Spotify para o player oficial no navegador."""
 
+import re
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
+from app.api.deps import get_current_aluno
 from app.core.config import settings
+from app.core.security import TokenPayload
 
 router = APIRouter(prefix="/spotify", tags=["spotify"])
 
@@ -166,3 +170,50 @@ async def spotify_refresh(body: SpotifyRefreshIn) -> SpotifyTokenOut:
     if response.status_code != 200:
         raise _spotify_error(response, "a renovação do token")
     return _parse_token_response(response)
+
+
+# ---------------------------------------------------------------- links curtos
+# O app do Spotify no celular compartilha "spotify.link/xxxx". Seguimos os
+# redirecionamentos só dentro dos domínios do Spotify até achar o link
+# open.spotify.com/(track|playlist|album)/<id>. Exige aluno logado: não é um
+# proxy aberto.
+_HOSTS_LINK = {"spotify.link", "spotify.app.link", "open.spotify.com", "spoti.fi"}
+_LINK_COMPLETO = re.compile(
+    r"https://open\.spotify\.com/(?:intl-[a-z-]+/)?(track|playlist|album)/([A-Za-z0-9]{10,40})"
+)
+
+
+class LinkResolvidoOut(BaseModel):
+    tipo: str
+    id: str
+
+
+@router.get("/resolver", response_model=LinkResolvidoOut)
+async def resolver_link(
+    url: str = Query(min_length=10, max_length=300),
+    _: TokenPayload = Depends(get_current_aluno),
+) -> LinkResolvidoOut:
+    atual = url.strip()
+    async with httpx.AsyncClient(timeout=6, follow_redirects=False) as http:
+        for _ in range(5):
+            if m := _LINK_COMPLETO.match(atual):
+                return LinkResolvidoOut(tipo=m[1], id=m[2])
+            alvo = urlsplit(atual)
+            if alvo.scheme != "https" or alvo.hostname not in _HOSTS_LINK:
+                break
+            try:
+                resposta = await http.get(atual, headers={"User-Agent": "Mozilla/5.0"})
+            except httpx.HTTPError:
+                break
+            proximo = resposta.headers.get("location")
+            if proximo:
+                atual = str(httpx.URL(atual).join(proximo))
+                continue
+            # alguns links curtos respondem HTML com o destino no corpo
+            if m := _LINK_COMPLETO.search(resposta.text[:200_000]):
+                return LinkResolvidoOut(tipo=m[1], id=m[2])
+            break
+    raise HTTPException(
+        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        "Não consegui abrir esse link. Copie o link da playlist, música ou álbum no Spotify.",
+    )

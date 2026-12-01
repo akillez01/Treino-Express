@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_aluno, get_current_gestor, get_tenant_db
+from app.api.v1.aluno.treinos import treino_do_aluno
 from app.core.security import TokenPayload
 from app.schemas.ficha import AlunoBuscaOut, CatalogoExercicioOut, FichaIn, FichaOut, SerieIn
 from app.schemas.treino import TreinoOut
@@ -68,6 +69,17 @@ async def excluir_ficha(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@aluno_router.get("/exercicios", response_model=list[CatalogoExercicioOut])
+async def catalogo_aluno(
+    q: str | None = Query(None, max_length=80),
+    limite: int = Query(20, ge=1, le=40),
+    db: AsyncSession = Depends(get_tenant_db),
+    _: TokenPayload = Depends(get_current_aluno),
+) -> list[CatalogoExercicioOut]:
+    """Mesma busca do professor, para o aluno montar ou completar o treino."""
+    return await ficha_service.buscar_exercicios(db, q, limite)
+
+
 @aluno_router.get("/ficha", response_model=FichaOut | None)
 async def minha_ficha(
     db: AsyncSession = Depends(get_tenant_db),
@@ -94,6 +106,7 @@ async def registrar_serie(
     body: SerieIn,
     db: AsyncSession = Depends(get_tenant_db),
     aluno: TokenPayload = Depends(get_current_aluno),
+    _dono: UUID = Depends(treino_do_aluno),
 ) -> TreinoOut:
     return await ficha_service.registrar_serie(
         db,

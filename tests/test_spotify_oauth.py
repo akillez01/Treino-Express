@@ -92,3 +92,44 @@ async def test_spotify_refresh_com_mock_transport(client, monkeypatch):
         "expires_in": 1800,
         "token_type": "Bearer",
     }
+
+
+async def test_resolver_link_curto_segue_so_dominios_do_spotify(client, monkeypatch):
+    from app.api.v1 import spotify
+    from app.core.security import create_access_token
+
+    real = httpx.AsyncClient
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "spotify.link":
+            return httpx.Response(
+                307,
+                headers={
+                    "location": "https://open.spotify.com/playlist/37i9dQZF1DX76Wlfdnj7AP?si=x"
+                },
+            )
+        return httpx.Response(200, text="ok")
+
+    monkeypatch.setattr(
+        spotify.httpx,
+        "AsyncClient",
+        lambda **kw: real(transport=httpx.MockTransport(handler), **kw),
+    )
+    import uuid
+
+    a = uuid.uuid4()
+    h = {
+        "Authorization": "Bearer "
+        + create_access_token(subject=str(a), type="aluno", academia_id=uuid.uuid4(), aluno_id=a)
+    }
+    r = await client.get(
+        "/v1/spotify/resolver", params={"url": "https://spotify.link/AbCdEf"}, headers=h
+    )
+    assert r.status_code == 200 and r.json() == {"tipo": "playlist", "id": "37i9dQZF1DX76Wlfdnj7AP"}
+
+    r = await client.get(
+        "/v1/spotify/resolver", params={"url": "https://evil.example.com/redirect"}, headers=h
+    )
+    assert r.status_code == 422
+    r = await client.get("/v1/spotify/resolver", params={"url": "https://spotify.link/AbCdEf"})
+    assert r.status_code == 401
