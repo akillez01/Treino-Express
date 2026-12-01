@@ -1,11 +1,11 @@
 """Gera app/data/biblioteca_exercicios.json a partir do Free Exercise DB.
 
 Fonte: https://github.com/yuhonas/free-exercise-db (domínio público, Unlicense),
-fixada num commit para as URLs das fotos não mudarem. Rode uma vez quando for
-atualizar a biblioteca; o JSON gerado é carregado pela migration 0014.
+no commit COMMIT. Rode quando for atualizar a biblioteca: gera o JSON carregado
+pela migration 0014 e converte as fotos para web/public/exercicios/bib.
 
 Uso:
-    python scripts/gerar_biblioteca_exercicios.py <caminho>/free-exercise-db/dist/exercises.json
+    python3 scripts/gerar_biblioteca_exercicios.py <caminho>  (precisa do Pillow)/free-exercise-db/dist/exercises.json
 """
 
 import json
@@ -15,7 +15,10 @@ import unicodedata
 from pathlib import Path
 
 COMMIT = "f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5"
-CDN = f"https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@{COMMIT}/exercises"
+# Fotos servidas pelo próprio app (web/public/exercicios/bib), convertidas de
+# <repo>/exercises/<id>/{0,1}.jpg para WebP 640px: o app não depende de CDN externo.
+PASTA_WEB = "/exercicios/bib"
+PASTA_FOTOS = Path(__file__).resolve().parents[1] / "web" / "public" / "exercicios" / "bib"
 SAIDA = Path(__file__).resolve().parents[1] / "app" / "data" / "biblioteca_exercicios.json"
 
 MUSCULOS = {
@@ -350,6 +353,20 @@ def foco_tipo(e: dict) -> tuple[str, str]:
     return FOCO_POR_MUSCULO.get(primario, "fullbody"), tipo
 
 
+def converter_fotos(pasta_origem: Path, ids: list[str]) -> None:
+    from PIL import Image
+
+    PASTA_FOTOS.mkdir(parents=True, exist_ok=True)
+    for fonte_id in ids:
+        for n in (0, 1):
+            destino = PASTA_FOTOS / f"{fonte_id}-{n}.webp"
+            if destino.exists():
+                continue
+            im = Image.open(pasta_origem / fonte_id / f"{n}.jpg").convert("RGB")
+            im.thumbnail((640, 640), Image.LANCZOS)
+            im.save(destino, "WEBP", quality=72, method=6)
+
+
 def main(origem: str) -> None:
     dados = json.loads(Path(origem).read_text())
     saida = []
@@ -378,11 +395,12 @@ def main(origem: str) -> None:
                 "equipamento": equipamento,
                 "musculos": musculos,
                 "instrucoes_en": e.get("instructions", []),
-                "imagens": [f"{CDN}/{img}" for img in e["images"][:2]],
+                "imagens": [f"{PASTA_WEB}/{e['id']}-{n}.webp" for n in (0, 1)],
                 "busca": sem_acento(busca.lower()),
             }
         )
     saida.sort(key=lambda x: x["nome"])
+    converter_fotos(Path(origem).resolve().parents[1] / "exercises", [x["fonte_id"] for x in saida])
     SAIDA.parent.mkdir(parents=True, exist_ok=True)
     SAIDA.write_text(json.dumps(saida, ensure_ascii=False, indent=0))
     print(f"{len(saida)} exercícios, {traduzidos} com nome em português -> {SAIDA}")

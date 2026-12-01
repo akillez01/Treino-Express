@@ -230,3 +230,17 @@ async def test_pular_aparelho_ocupado_e_voltar_depois(client, duas_academias, ad
     assert r.json() == {**r.json(), "proximo_ordem": 1, "treino_concluido": False}
     r = await client.post(f"/v1/treinos/{tid}/exercicio/1/concluir", headers=h)
     assert r.json()["treino_concluido"] is True
+
+
+def test_toda_foto_da_biblioteca_existe_no_projeto():
+    import json
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parents[1]
+    dados = json.loads((raiz / "app" / "data" / "biblioteca_exercicios.json").read_text())
+    publico = raiz / "web" / "public"
+    faltando = [
+        img for e in dados for img in e["imagens"] if not (publico / img.lstrip("/")).is_file()
+    ]
+    assert not faltando, faltando[:5]
+    assert all(not img.startswith("http") for e in dados for img in e["imagens"])
