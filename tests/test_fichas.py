@@ -244,3 +244,18 @@ def test_toda_foto_da_biblioteca_existe_no_projeto():
     ]
     assert not faltando, faltando[:5]
     assert all(not img.startswith("http") for e in dados for img in e["imagens"])
+
+
+@pytest.mark.asyncio
+async def test_mover_dia_de_uma_divisao_para_outra(client, duas_academias, admin_sessionmaker):
+    a = duas_academias
+    h = _gestor(a["academia_a"])
+    corpo = await _ficha_padrao(admin_sessionmaker)
+    corpo["divisoes"][0]["dias"], corpo["divisoes"][1]["dias"] = [1, 3, 5, 6], [2, 4]
+    r = await client.put(f"/v1/academia/alunos/{a['aluno_a']}/ficha", json=corpo, headers=h)
+    assert r.status_code == 200
+    corpo["divisoes"][0]["dias"], corpo["divisoes"][1]["dias"] = [1, 3, 5], [2, 4, 6]
+    r = await client.put(f"/v1/academia/alunos/{a['aluno_a']}/ficha", json=corpo, headers=h)
+    assert [d["dias"] for d in r.json()["divisoes"]] == [[1, 3, 5], [2, 4, 6]]
+    r = await client.get(f"/v1/academia/alunos/{a['aluno_a']}/ficha", headers=h)
+    assert [d["dias"] for d in r.json()["divisoes"]] == [[1, 3, 5], [2, 4, 6]]

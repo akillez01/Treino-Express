@@ -101,7 +101,7 @@ async def main(email: str) -> None:
                 valida_ate=date(2027, 2, 10),
                 divisoes=[
                     {"letra": "A", "dias": [1, 3, 5], "itens": itens(TREINO_A)},
-                    {"letra": "B", "dias": [2, 4], "itens": itens(TREINO_B)},
+                    {"letra": "B", "dias": [2, 4, 6], "itens": itens(TREINO_B)},
                 ],
             )
             salva = await ficha_service.salvar_ficha(

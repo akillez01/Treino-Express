@@ -309,7 +309,11 @@ async def salvar_ficha(
             f"Exercício não encontrado no catálogo: {sorted(map(str, faltando))[0]}",
         )
 
-    ficha = (await db.execute(select(Ficha).where(Ficha.aluno_id == aluno_id))).scalar_one_or_none()
+    # Trava a ficha até o fim da transação: dois saves simultâneos (dois
+    # professores, ou painel + script) não podem misturar divisões entre si.
+    ficha = (
+        await db.execute(select(Ficha).where(Ficha.aluno_id == aluno_id).with_for_update())
+    ).scalar_one_or_none()
     cabecalho = dados.model_dump(exclude={"divisoes"})
     if ficha is None:
         ficha = Ficha(academia_id=academia_id, aluno_id=aluno_id, **cabecalho)
