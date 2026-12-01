@@ -7,10 +7,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    dockerCommand: >-
-      sh -c 'uv run --no-dev alembic upgrade head &&
-      exec uv run --no-dev uvicorn app.main:app --host 0.0.0.0
-      --port "$PORT" --proxy-headers --forwarded-allow-ips="*"'
+    dockerCommand: sh scripts/render-start.sh
     envVars:
       - key: ENVIRONMENT
         value: prod
