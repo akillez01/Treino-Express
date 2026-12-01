@@ -2,7 +2,8 @@
   min-height: 100dvh;
   display: flex;
   justify-content: center;
-  padding: 32px 22px 96px;
+  /* barra de abas + player flutuante do Spotify */
+  padding: 32px 22px 160px;
 }
 
 .wrap {
