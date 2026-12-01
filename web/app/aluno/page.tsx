@@ -111,7 +111,7 @@ export default function Home() {
               onClick={() => setFoco(f.id)}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className={s.thumb} src={`/exercicios/${f.img}.png`} alt={f.nome} />
+              <img className={s.thumb} src={`/exercicios/demo/${f.img}-0.webp`} alt={f.nome} />
               <span>
                 <span className={s.focusName}>{f.nome}</span>
                 <span className={s.focusDesc}>{f.desc}</span>

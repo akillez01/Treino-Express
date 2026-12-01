@@ -1,65 +1,81 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- ilustrações locais de 143px, sem ganho com next/image */
+/* eslint-disable @next/next/no-img-element -- quadros WebP já otimizados, servidos estáticos */
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { Exercicio } from "@/lib/api";
+import { midiaExercicio } from "@/lib/exercicioGuia";
 import s from "./exercicioFigura.module.css";
 
-/** Miniatura do exercício: inclina com o dedo/mouse e abre o visualizador. */
-export function ExercicioFigura({
-  exercicios,
-  indice,
-  descansando = false,
+export type Modo = "animar" | "inicio" | "fim";
+
+/** Demonstração animada: alterna posição inicial e final em ciclo suave. */
+export function DemoExercicio({
+  imagemUrl,
+  nome,
+  modo = "animar",
+  ajuste = "cover",
+  className,
 }: {
-  exercicios: Exercicio[];
-  indice: number;
-  descansando?: boolean;
+  imagemUrl: string | null;
+  nome: string;
+  modo?: Modo;
+  ajuste?: "cover" | "contain";
+  className?: string;
 }) {
-  const ex = exercicios[indice];
-  const ref = useRef<HTMLButtonElement>(null);
-  const [aberto, setAberto] = useState(false);
+  const { quadros, fallback } = midiaExercicio(imagemUrl);
+  const refA = useRef<HTMLImageElement>(null);
+  const refB = useRef<HTMLImageElement>(null);
+  const primeiro = quadros?.[0];
+  const [prontos, setProntos] = useState<[boolean, boolean]>([false, false]);
+  const marcar = (n: 0 | 1) => setProntos((p) => (p[n] ? p : n === 0 ? [true, p[1]] : [p[0], true]));
 
-  function inclinar(e: ReactPointerEvent<HTMLButtonElement>) {
-    const el = ref.current;
-    if (!el || e.pointerType === "touch") return;
-    const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty("--rx", `${(-y * 14).toFixed(1)}deg`);
-    el.style.setProperty("--ry", `${(x * 14).toFixed(1)}deg`);
-    el.style.setProperty("--gx", `${((x + 0.5) * 100).toFixed(0)}%`);
-    el.style.setProperty("--gy", `${((y + 0.5) * 100).toFixed(0)}%`);
+  // Imagem vinda do cache pode terminar antes do React ligar o onLoad.
+  useEffect(() => {
+    setProntos([Boolean(refA.current?.complete), Boolean(refB.current?.complete)]);
+  }, [primeiro]);
+
+  if (!quadros) {
+    return (
+      <div className={`${s.demo} ${s.semFoto} ${className ?? ""}`}>
+        {fallback ? <img src={fallback} alt={nome} /> : <span aria-hidden>🏋</span>}
+      </div>
+    );
   }
 
-  function soltar() {
-    ref.current?.style.setProperty("--rx", "0deg");
-    ref.current?.style.setProperty("--ry", "0deg");
-  }
-
+  const pronto = prontos[0] && prontos[1];
   return (
-    <>
-      <button
-        ref={ref}
-        type="button"
-        className={`${s.figura} ${descansando ? s.respira : ""}`}
-        onPointerMove={inclinar}
-        onPointerLeave={soltar}
-        onClick={() => setAberto(true)}
-        aria-label={`Ver ${ex.nome} em tamanho grande`}
-        aria-haspopup="dialog"
-      >
-        {ex.imagem_url ? <img key={ex.ordem} src={ex.imagem_url} alt="" draggable={false} /> : <span aria-hidden>🏋</span>}
-        <span className={s.brilho} aria-hidden />
-        <span className={s.expandir} aria-hidden>
-          ⤢
-        </span>
-      </button>
-      {aberto && <Visualizador exercicios={exercicios} atual={indice} onFechar={() => setAberto(false)} />}
-    </>
+    <div
+      className={`${s.demo} ${ajuste === "contain" ? s.contain : ""} ${pronto ? "" : s.carregando} ${className ?? ""}`}
+      data-modo={modo}
+      role="img"
+      aria-label={`Demonstração de ${nome}: posição inicial e final`}
+    >
+      <img ref={refA} src={quadros[0]} alt="" className={s.quadroA} onLoad={() => marcar(0)} onError={() => marcar(0)} draggable={false} />
+      <img ref={refB} src={quadros[1]} alt="" className={s.quadroB} onLoad={() => marcar(1)} onError={() => marcar(1)} draggable={false} />
+      <span className={s.fase} aria-hidden>
+        <b className={s.faseA}>Início</b>
+        <b className={s.faseB}>Fim</b>
+      </span>
+    </div>
   );
 }
 
-function Visualizador({
+/** Demonstração no card do treino: ocupa a largura e abre o guia ao tocar. */
+export function ExercicioFigura({ exercicio, onAbrir }: { exercicio: Exercicio; onAbrir: () => void }) {
+  return (
+    <button
+      type="button"
+      className={s.figura}
+      onClick={onAbrir}
+      aria-haspopup="dialog"
+      aria-label={`Ver como fazer ${exercicio.nome}`}
+    >
+      <DemoExercicio key={exercicio.ordem} imagemUrl={exercicio.imagem_url} nome={exercicio.nome} />
+    </button>
+  );
+}
+
+export function Visualizador({
   exercicios,
   atual,
   onFechar,
@@ -69,18 +85,20 @@ function Visualizador({
   onFechar: () => void;
 }) {
   const [i, setI] = useState(atual);
-  const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
+  const [modo, setModo] = useState<Modo>("animar");
   const [direcao, setDirecao] = useState<"esq" | "dir" | null>(null);
   const fecharRef = useRef<HTMLButtonElement>(null);
-  const toque = useRef<{ x: number; y: number; t: number } | null>(null);
-  const ultimoTap = useRef(0);
+  const toque = useRef<{ x: number; y: number } | null>(null);
   const ex = exercicios[i];
+  const { guia } = midiaExercicio(ex.imagem_url);
 
-  const ir = useCallback(
-    (delta: number) => {
-      setZoom(null);
-      setDirecao(delta > 0 ? "dir" : "esq");
-      setI((v) => Math.min(exercicios.length - 1, Math.max(0, v + delta)));
+  const irPara = useCallback(
+    (alvo: number) => {
+      const n = Math.min(exercicios.length - 1, Math.max(0, alvo));
+      setI((v) => {
+        if (n !== v) setDirecao(n > v ? "dir" : "esq");
+        return n;
+      });
     },
     [exercicios.length],
   );
@@ -92,8 +110,8 @@ function Visualizador({
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onFechar();
-      if (e.key === "ArrowRight") ir(1);
-      if (e.key === "ArrowLeft") ir(-1);
+      if (e.key === "ArrowRight") setI((v) => Math.min(exercicios.length - 1, v + 1));
+      if (e.key === "ArrowLeft") setI((v) => Math.max(0, v - 1));
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -101,10 +119,10 @@ function Visualizador({
       document.body.style.overflow = overflow;
       anterior?.focus();
     };
-  }, [ir, onFechar]);
+  }, [exercicios.length, onFechar]);
 
   function pointerDown(e: ReactPointerEvent<HTMLDivElement>) {
-    toque.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+    toque.current = { x: e.clientX, y: e.clientY };
   }
 
   function pointerUp(e: ReactPointerEvent<HTMLDivElement>) {
@@ -112,23 +130,7 @@ function Visualizador({
     toque.current = null;
     if (!ini) return;
     const dx = e.clientX - ini.x;
-    const dy = e.clientY - ini.y;
-    if (!zoom && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
-      ir(dx < 0 ? 1 : -1);
-      return;
-    }
-    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
-      const agora = Date.now();
-      if (agora - ultimoTap.current < 300) {
-        const r = e.currentTarget.getBoundingClientRect();
-        setZoom((z) =>
-          z ? null : { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 },
-        );
-        ultimoTap.current = 0;
-      } else {
-        ultimoTap.current = agora;
-      }
-    }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - ini.y)) irPara(i + (dx < 0 ? 1 : -1));
   }
 
   return (
@@ -150,41 +152,37 @@ function Visualizador({
           </button>
         </div>
 
-        <div
-          className={s.palco}
-          onPointerDown={pointerDown}
-          onPointerUp={pointerUp}
-          onPointerCancel={() => (toque.current = null)}
-        >
-          <button type="button" className={`${s.seta} ${s.setaEsq}`} onClick={() => ir(-1)} disabled={i === 0} aria-label="Ver exercício anterior">
+        <div className={s.palco} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={() => (toque.current = null)}>
+          <button type="button" className={`${s.seta} ${s.setaEsq}`} onClick={() => irPara(i - 1)} disabled={i === 0} aria-label="Ver exercício anterior">
             ‹
           </button>
-          <div
-            key={ex.ordem}
-            className={`${s.imagem} ${direcao === "dir" ? s.entraDir : direcao === "esq" ? s.entraEsq : s.entra}`}
-          >
-            {ex.imagem_url ? (
-              <img
-                src={ex.imagem_url}
-                alt={ex.nome}
-                draggable={false}
-                style={zoom ? { transform: "scale(1.8)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
-              />
-            ) : (
-              <span aria-hidden>🏋</span>
-            )}
+          <div key={ex.ordem} className={direcao === "dir" ? s.entraDir : direcao === "esq" ? s.entraEsq : s.entra}>
+            <DemoExercicio imagemUrl={ex.imagem_url} nome={ex.nome} modo={modo} ajuste="contain" className={s.demoGrande} />
           </div>
           <button
             type="button"
             className={`${s.seta} ${s.setaDir}`}
-            onClick={() => ir(1)}
+            onClick={() => irPara(i + 1)}
             disabled={i === exercicios.length - 1}
             aria-label="Ver exercício seguinte"
           >
             ›
           </button>
         </div>
-        <p className={s.dica}>{zoom ? "Toque duas vezes para afastar" : "Toque duas vezes para aproximar · deslize para ver outros"}</p>
+
+        <div className={s.modos} role="radiogroup" aria-label="Como mostrar o exercício">
+          {(
+            [
+              ["animar", "▶ Movimento"],
+              ["inicio", "Início"],
+              ["fim", "Fim"],
+            ] as const
+          ).map(([valor, rotulo]) => (
+            <button key={valor} type="button" role="radio" aria-checked={modo === valor} className={modo === valor ? s.modoOn : ""} onClick={() => setModo(valor)}>
+              {rotulo}
+            </button>
+          ))}
+        </div>
 
         <h2 id="visualizador-titulo" className={s.nome}>
           {ex.nome}
@@ -195,26 +193,47 @@ function Visualizador({
           <span>{ex.descanso_segundos}s descanso</span>
         </div>
 
+        {guia && (
+          <>
+            <div className={s.musculos}>
+              {guia.musculos.map((m, n) => (
+                <span key={m} className={n === 0 ? s.musculoPrincipal : ""}>
+                  {m}
+                </span>
+              ))}
+            </div>
+            <h3 className={s.secao}>Como fazer</h3>
+            <ol className={s.passos}>
+              {guia.passos.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ol>
+            <p className={s.cuidado}>
+              <b>Atenção</b>
+              {guia.cuidado}
+            </p>
+          </>
+        )}
+
         <div className={s.trilha} role="tablist" aria-label="Exercícios do treino">
-          {exercicios.map((e, n) => (
-            <button
-              key={e.ordem}
-              type="button"
-              role="tab"
-              aria-selected={n === i}
-              aria-label={`${e.nome}${n < atual ? " (feito)" : n === atual ? " (atual)" : ""}`}
-              className={`${s.mini} ${n === i ? s.miniSel : ""} ${n < atual ? s.miniFeito : ""}`}
-              onClick={() => {
-                setZoom(null);
-                setDirecao(n > i ? "dir" : "esq");
-                setI(n);
-              }}
-            >
-              {e.imagem_url ? <img src={e.imagem_url} alt="" draggable={false} /> : <span aria-hidden>🏋</span>}
-              {n < atual && <i aria-hidden>✓</i>}
-              {n === atual && <em aria-hidden />}
-            </button>
-          ))}
+          {exercicios.map((e, n) => {
+            const capa = midiaExercicio(e.imagem_url).quadros?.[0] ?? e.imagem_url;
+            return (
+              <button
+                key={e.ordem}
+                type="button"
+                role="tab"
+                aria-selected={n === i}
+                aria-label={`${e.nome}${n < atual ? " (feito)" : n === atual ? " (atual)" : ""}`}
+                className={`${s.mini} ${n === i ? s.miniSel : ""} ${n < atual ? s.miniFeito : ""}`}
+                onClick={() => irPara(n)}
+              >
+                {capa ? <img src={capa} alt="" draggable={false} /> : <span aria-hidden>🏋</span>}
+                {n < atual && <i aria-hidden>✓</i>}
+                {n === atual && <em aria-hidden />}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

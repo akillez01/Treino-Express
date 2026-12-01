@@ -10,6 +10,7 @@ import {
   type Exercicio,
   type Treino,
 } from "@/lib/api";
+import { capaExercicio } from "@/lib/exercicioGuia";
 import s from "./ajuste.module.css";
 
 const KG = /(\d+(?:[.,]\d+)?)\s*kg/i;
@@ -113,7 +114,7 @@ export default function AjusteSheet({
                     <span className={s.altImg}>
                       {a.imagem_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={a.imagem_url} alt="" />
+                        <img src={capaExercicio(a.imagem_url)} alt="" />
                       ) : null}
                     </span>
                     <span className={s.altTxt}>

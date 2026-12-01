@@ -245,14 +245,14 @@
   height: 52px;
   flex: none;
   border-radius: 12px;
-  background: #f4f5f3;
+  background: #1b1d21;
   overflow: hidden;
 }
 
 .altImg img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 
 .altTxt {

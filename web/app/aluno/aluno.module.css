@@ -137,8 +137,8 @@
   width: 42px;
   height: 42px;
   border-radius: 11px;
-  background: #f4f5f3;
-  object-fit: contain;
+  background: #1b1d21;
+  object-fit: cover;
 }
 
 .focusName {

@@ -14,7 +14,7 @@ import {
 } from "@/lib/api";
 import { fmt } from "@/lib/format";
 import AjusteSheet from "./ajuste";
-import { ExercicioFigura } from "./_components/ExercicioFigura";
+import { ExercicioFigura, Visualizador } from "./_components/ExercicioFigura";
 import s from "./execucao.module.css";
 
 const CIRC = 496.4; // 2 * PI * 79 (raio do anel do cronômetro)
@@ -31,6 +31,7 @@ export default function Execucao({ treino, onSair }: { treino: Treino; onSair: (
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [ajustando, setAjustando] = useState(false);
+  const [vendoGuia, setVendoGuia] = useState(false);
   const [final, setFinal] = useState(false);
 
   const ex = exs[Math.min(idx, exs.length - 1)];
@@ -136,7 +137,7 @@ export default function Execucao({ treino, onSair }: { treino: Treino; onSair: (
         </div>
 
         <section className={s.card}>
-          <ExercicioFigura exercicios={exs} indice={Math.min(idx, exs.length - 1)} descansando={rodando && resto > 0} />
+          <ExercicioFigura exercicio={ex} onAbrir={() => setVendoGuia(true)} />
           <div className={s.cardBody}>
             <div className={s.eyebrow}>EXERCÍCIO ATUAL</div>
             <h2 className={s.name}>{ex.nome}</h2>
@@ -144,9 +145,14 @@ export default function Execucao({ treino, onSair }: { treino: Treino; onSair: (
               <span className={s.series}>{ex.series}</span>
               {ex.carga && <span className={s.carga}>{ex.carga}</span>}
             </div>
-            <button className={s.ajustar} onClick={() => setAjustando(true)}>
-              ⚙ Ajustar
-            </button>
+            <div className={s.acoesCard}>
+              <button className={s.comoFazer} onClick={() => setVendoGuia(true)} aria-haspopup="dialog">
+                ▶ Como fazer
+              </button>
+              <button className={s.ajustar} onClick={() => setAjustando(true)}>
+                ⚙ Ajustar
+              </button>
+            </div>
           </div>
         </section>
 
@@ -234,6 +240,10 @@ export default function Execucao({ treino, onSair }: { treino: Treino; onSair: (
           {ocupado ? "Salvando..." : ultimo ? "Finalizar" : "Próximo exercício"}
         </button>
       </div>
+
+      {vendoGuia && (
+        <Visualizador exercicios={exs} atual={Math.min(idx, exs.length - 1)} onFechar={() => setVendoGuia(false)} />
+      )}
 
       {ajustando && (
         <AjusteSheet

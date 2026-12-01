@@ -1,34 +1,132 @@
-/* ---------- miniatura no card ---------- */
-.figura {
-  --rx: 0deg;
-  --ry: 0deg;
-  --gx: 50%;
-  --gy: 30%;
+/* ---------- demonstração animada ---------- */
+.demo {
+  --ciclo: 2.8s;
   position: relative;
-  flex: none;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: #1b1d21;
+}
+
+.demo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.contain {
+  aspect-ratio: 3 / 2;
+  background: #0f1012;
+}
+
+.contain img {
+  object-fit: contain;
+}
+
+/* fica na posição final ~40% do ciclo, com troca suave nos dois sentidos */
+.demo[data-modo="animar"] .quadroB,
+.demo[data-modo="animar"] .faseB {
+  animation: alternar var(--ciclo) ease-in-out infinite;
+}
+
+.demo[data-modo="animar"] .faseA {
+  animation: alternar var(--ciclo) ease-in-out infinite reverse;
+}
+
+.demo[data-modo="inicio"] .quadroB,
+.demo[data-modo="inicio"] .faseB,
+.demo[data-modo="fim"] .faseA {
+  opacity: 0;
+}
+
+.demo[data-modo="fim"] .quadroB,
+.demo[data-modo="fim"] .faseB,
+.demo[data-modo="inicio"] .faseA {
+  opacity: 1;
+}
+
+@keyframes alternar {
+  0%,
+  38% {
+    opacity: 0;
+  }
+  50%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.fase {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: grid;
+  pointer-events: none;
+}
+
+.fase b {
+  grid-area: 1 / 1;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(13, 14, 16, 0.78);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(4px);
+}
+
+.faseB {
+  color: var(--accent) !important;
+}
+
+.carregando::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.06) 50%, transparent 70%) #1b1d21;
+  background-size: 200% 100%;
+  animation: brilho 1.2s linear infinite;
+}
+
+.carregando .fase {
+  display: none;
+}
+
+@keyframes brilho {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.semFoto {
   display: grid;
   place-items: center;
-  width: 104px;
-  height: 104px;
+  background: #f4f5f3;
+  font-size: 40px;
+}
+
+.semFoto img {
+  object-fit: contain;
+}
+
+/* ---------- no card do treino ---------- */
+.figura {
+  position: relative;
+  display: block;
+  width: 100%;
   padding: 0;
   border: 0;
-  border-radius: 16px;
-  background: #f4f5f3;
-  font-size: 34px;
+  border-radius: 18px;
   overflow: hidden;
-  transform: perspective(420px) rotateX(var(--rx)) rotateY(var(--ry));
-  transition:
-    transform 0.18s ease-out,
-    box-shadow 0.2s ease;
+  background: none;
+  text-align: left;
   touch-action: manipulation;
-}
-
-.figura:hover {
-  box-shadow: 0 10px 26px -10px var(--accent-glow);
-}
-
-.figura:active {
-  transform: perspective(420px) rotateX(var(--rx)) rotateY(var(--ry)) scale(0.95);
 }
 
 .figura:focus-visible {
@@ -36,63 +134,8 @@
   outline-offset: 3px;
 }
 
-.figura img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  animation: surgir 0.35s ease-out;
-}
-
-/* respiração leve enquanto o descanso corre */
-.respira img {
-  animation:
-    surgir 0.35s ease-out,
-    respirar 3.2s ease-in-out 0.35s infinite;
-}
-
-.brilho {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at var(--gx) var(--gy), rgba(255, 255, 255, 0.55), transparent 55%);
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  pointer-events: none;
-}
-
-.figura:hover .brilho {
-  opacity: 1;
-}
-
-.expandir {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  background: rgba(13, 14, 16, 0.78);
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 900;
-}
-
-@keyframes surgir {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes respirar {
-  50% {
-    transform: scale(1.05);
-  }
+.figura:active {
+  transform: scale(0.99);
 }
 
 /* ---------- visualizador ---------- */
@@ -108,9 +151,10 @@
 }
 
 .painel {
-  width: min(100%, 480px);
+  width: min(100%, 520px);
   max-height: 100dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
   border-radius: 24px 24px 0 0;
   background: var(--surface);
@@ -122,6 +166,7 @@
     place-items: center;
   }
   .painel {
+    max-height: 92dvh;
     border-radius: 24px;
   }
 }
@@ -156,31 +201,13 @@
 
 .palco {
   position: relative;
-  display: grid;
-  place-items: center;
-  margin-top: 6px;
+  margin: 8px -16px 0;
   touch-action: pan-y;
   user-select: none;
 }
 
-.imagem {
-  display: grid;
-  place-items: center;
-  width: min(72vw, 300px);
-  aspect-ratio: 1;
-  border-radius: 20px;
-  background: #f4f5f3;
-  overflow: hidden;
-  font-size: 64px;
-}
-
-.imagem img {
+.demoGrande {
   width: 100%;
-  height: 100%;
-  object-fit: contain;
-  transition:
-    transform 0.25s ease,
-    transform-origin 0s;
 }
 
 .entra {
@@ -218,29 +245,48 @@
 }
 
 .setaEsq {
-  left: 0;
+  left: 8px;
 }
 
 .setaDir {
-  right: 0;
+  right: 8px;
 }
 
-.dica {
-  margin: 8px 0 0;
+.modos {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.modos button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
   color: var(--ink-66);
-  font-size: 11px;
-  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.modos .modoOn {
+  background: var(--accent);
+  color: var(--accent-on);
 }
 
 .nome {
-  margin: 12px 0 8px;
+  margin: 16px 0 8px;
   font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
 }
 
-.badges {
+.badges,
+.musculos {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -259,10 +305,89 @@
   color: var(--accent-on);
 }
 
+.musculos {
+  margin-top: 10px;
+}
+
+.musculos span {
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--ink-66);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.musculos .musculoPrincipal {
+  border-color: color-mix(in oklch, var(--accent) 50%, transparent);
+  color: var(--accent);
+}
+
+.secao {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-66);
+}
+
+.passos {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: passo;
+}
+
+.passos li {
+  position: relative;
+  padding-left: 34px;
+  font-size: 15px;
+  line-height: 1.45;
+  counter-increment: passo;
+}
+
+.passos li::before {
+  content: counter(passo);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.cuidado {
+  display: grid;
+  gap: 2px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-left: 3px solid #ff9f43;
+  border-radius: 0 12px 12px 0;
+  background: color-mix(in oklch, #ff9f43 10%, transparent);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.cuidado b {
+  color: #ffb86b;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 .trilha {
   display: flex;
   gap: 8px;
-  margin: 16px -16px 0;
+  margin: 18px -16px 0;
   padding: 2px 16px 4px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -273,15 +398,15 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
+  width: 64px;
+  height: 48px;
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 12px;
-  background: #f4f5f3;
+  border-radius: 10px;
+  background: #1b1d21;
   overflow: hidden;
   font-size: 20px;
-  opacity: 0.75;
+  opacity: 0.7;
   transition:
     opacity 0.15s ease,
     border-color 0.15s ease;
@@ -290,7 +415,7 @@
 .mini img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 
 .miniSel {
@@ -300,7 +425,7 @@
 
 .miniFeito img {
   filter: grayscale(1);
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
 .mini i {
@@ -328,7 +453,8 @@
 
 .mini:focus-visible,
 .seta:focus-visible,
-.fechar:focus-visible {
+.fechar:focus-visible,
+.modos button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -360,17 +486,22 @@
   }
 }
 
+/* Sem animação: fica na posição inicial; os botões Início/Fim continuam
+ * funcionando para comparar. */
 @media (prefers-reduced-motion: reduce) {
-  .figura,
-  .figura img,
-  .respira img,
+  .demo[data-modo="animar"] .quadroB,
+  .demo[data-modo="animar"] .faseA,
+  .demo[data-modo="animar"] .faseB,
   .fundo,
   .painel,
   .entra,
   .entraDir,
   .entraEsq,
-  .imagem img {
+  .carregando::after {
     animation: none;
-    transition: none;
+  }
+  .demo[data-modo="animar"] .quadroB,
+  .demo[data-modo="animar"] .faseB {
+    opacity: 0;
   }
 }
