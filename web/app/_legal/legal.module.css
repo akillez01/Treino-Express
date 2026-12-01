@@ -1,0 +1,36 @@
+.page {
+  min-height: 100dvh;
+  padding: 40px 16px 64px;
+}
+
+.wrap {
+  width: min(100%, 680px);
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+.wrap h1 {
+  margin: 0 0 4px;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+
+.wrap h2 {
+  margin: 28px 0 6px;
+  font-size: 17px;
+}
+
+.wrap p,
+.wrap li {
+  color: var(--ink-66);
+  font-size: 15px;
+}
+
+.wrap a {
+  color: var(--accent);
+}
+
+.data {
+  margin: 0 0 24px;
+  font-size: 13px;
+}

@@ -1,16 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { renovarTokenSpotify, spotifyPlayback } from "@/lib/api";
-import SpotifyPlayer, { type SpotifySelection } from "../jukebox/SpotifyPlayer";
+import { type SpotifySelection } from "../jukebox/SpotifyPlayer";
 import SpotifyConnect, {
   SPOTIFY_ACCESS_TOKEN_KEY,
-  SPOTIFY_AUTH_EVENT,
   SPOTIFY_EXPIRES_AT_KEY,
   SPOTIFY_REFRESH_TOKEN_KEY,
-  spotifyConnected,
+  salvarTokensSpotify,
+  spotifyStore,
+  useSpotifyConnected,
 } from "./SpotifyConnect";
-import s from "../jukebox/jukebox.module.css";
+import s from "./miniPlayer.module.css";
 
 type SpotifySdkPlayer = {
   connect: () => Promise<boolean>;
@@ -42,40 +44,40 @@ declare global {
 const SDK_READY_EVENT = "treino-express:spotify-sdk-ready";
 const SDK_URL = "https://sdk.scdn.co/spotify-player.js";
 
-function readToken() {
-  return typeof window === "undefined" ? null : sessionStorage.getItem(SPOTIFY_ACCESS_TOKEN_KEY);
+async function currentToken(): Promise<string> {
+  const token = spotifyStore.get(SPOTIFY_ACCESS_TOKEN_KEY);
+  const expires = Number(spotifyStore.get(SPOTIFY_EXPIRES_AT_KEY) || 0);
+  if (token && expires > Date.now() + 30_000) return token;
+  return renovar();
 }
 
-async function currentToken(): Promise<string> {
-  const token = readToken();
-  const expires = Number(sessionStorage.getItem(SPOTIFY_EXPIRES_AT_KEY) || 0);
-  const refresh = sessionStorage.getItem(SPOTIFY_REFRESH_TOKEN_KEY);
-  if (token && expires > Date.now() + 30_000) return token;
-  if (!refresh) throw new Error("Sessão do Spotify expirada. Conecte novamente.");
+async function renovar(): Promise<string> {
+  const refresh = spotifyStore.get(SPOTIFY_REFRESH_TOKEN_KEY);
+  if (!refresh) throw new Error("Sessão do Spotify expirou. Conecte de novo.");
   const renewed = await renovarTokenSpotify(refresh);
-  sessionStorage.setItem(SPOTIFY_ACCESS_TOKEN_KEY, renewed.access_token);
-  if (renewed.refresh_token) sessionStorage.setItem(SPOTIFY_REFRESH_TOKEN_KEY, renewed.refresh_token);
-  sessionStorage.setItem(SPOTIFY_EXPIRES_AT_KEY, String(Date.now() + renewed.expires_in * 1000));
+  salvarTokensSpotify(renewed);
   return renewed.access_token;
 }
 
 async function playbackWithRefresh(path: string, body?: object) {
-  let token = await currentToken();
-  let response = await spotifyPlayback(token, body ?? null, "PUT", path);
+  let response = await spotifyPlayback(await currentToken(), body ?? null, "PUT", path);
   if (response.status === 401) {
-    const refresh = sessionStorage.getItem(SPOTIFY_REFRESH_TOKEN_KEY);
-    if (!refresh) throw new Error("Sessão do Spotify expirou. Conecte novamente.");
-    const renewed = await renovarTokenSpotify(refresh);
-    token = renewed.access_token;
-    sessionStorage.setItem(SPOTIFY_ACCESS_TOKEN_KEY, token);
-    if (renewed.refresh_token) sessionStorage.setItem(SPOTIFY_REFRESH_TOKEN_KEY, renewed.refresh_token);
-    sessionStorage.setItem(SPOTIFY_EXPIRES_AT_KEY, String(Date.now() + renewed.expires_in * 1000));
-    response = await spotifyPlayback(token, body ?? null, "PUT", path);
+    response = await spotifyPlayback(await renovar(), body ?? null, "PUT", path);
+  }
+  if (response.status === 403) {
+    throw new Error("Sua conta Spotify não pode tocar aqui: precisa ser Premium e estar liberada no app.");
   }
   if (!response.ok && response.status !== 204) {
     throw new Error(`Spotify não iniciou a reprodução (${response.status}).`);
   }
 }
+
+const SDK_ERRORS: Record<string, string> = {
+  account_error: "O player completo exige Spotify Premium.",
+  authentication_error: "Sessão do Spotify inválida. Conecte de novo.",
+  initialization_error: "Este navegador não suporta o player do Spotify.",
+  playback_error: "O Spotify não conseguiu tocar esta faixa.",
+};
 
 function ensureSdk() {
   if (typeof window === "undefined") return;
@@ -105,18 +107,12 @@ export default function SpotifySdkPlayer({
 }) {
   const playerRef = useRef<SpotifySdkPlayer | null>(null);
   const deviceRef = useRef<string | null>(null);
-  const [connected, setConnected] = useState(false);
+  const connected = useSpotifyConnected();
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(true);
-  const [status, setStatus] = useState("Conecte uma conta Spotify Premium para tocar durante o treino.");
+  const [erro, setErro] = useState<string | null>(null);
   const [sdkReady, setSdkReady] = useState(false);
-
-  useEffect(() => {
-    setConnected(spotifyConnected());
-    const update = () => setConnected(spotifyConnected());
-    window.addEventListener(SPOTIFY_AUTH_EVENT, update);
-    return () => window.removeEventListener(SPOTIFY_AUTH_EVENT, update);
-  }, []);
+  const [aberto, setAberto] = useState(false);
 
   useEffect(() => {
     if (!connected) {
@@ -124,6 +120,7 @@ export default function SpotifySdkPlayer({
       playerRef.current = null;
       deviceRef.current = null;
       setReady(false);
+      setErro(null);
       return;
     }
     ensureSdk();
@@ -139,7 +136,12 @@ export default function SpotifySdkPlayer({
       name: "Treino Express",
       volume: 0.8,
       getOAuthToken: (callback) => {
-        currentToken().then(callback).catch(() => callback(""));
+        currentToken()
+          .then(callback)
+          .catch((err: unknown) => {
+            setErro(err instanceof Error ? err.message : "Sessão do Spotify expirou.");
+            callback("");
+          });
       },
     });
     const onReady = (payload: unknown) => {
@@ -147,31 +149,28 @@ export default function SpotifySdkPlayer({
       if (typeof id === "string") {
         deviceRef.current = id;
         setReady(true);
-        setStatus("Pronto para tocar.");
+        setErro(null);
       }
     };
     const onNotReady = () => {
       deviceRef.current = null;
       setReady(false);
-      setStatus("O dispositivo Spotify ficou indisponível.");
     };
     const onState = (payload: unknown) => {
       const state = payload as { paused?: boolean } | null;
       if (typeof state?.paused === "boolean") setPaused(state.paused);
     };
-    const onError = (payload: unknown) => {
-      const message = (payload as { message?: unknown })?.message;
-      setStatus(typeof message === "string" ? message : "O Spotify não conseguiu tocar.");
-    };
-    player.addListener("ready", onReady);
-    player.addListener("not_ready", onNotReady);
-    player.addListener("player_state_changed", onState);
-    player.addListener("initialization_error", onError);
-    player.addListener("authentication_error", onError);
-    player.addListener("account_error", onError);
-    player.addListener("playback_error", onError);
+    const listeners: Array<[string, (payload: unknown) => void]> = [
+      ["ready", onReady],
+      ["not_ready", onNotReady],
+      ["player_state_changed", onState],
+    ];
+    for (const evento of Object.keys(SDK_ERRORS)) {
+      listeners.push([evento, () => setErro(SDK_ERRORS[evento])]);
+    }
+    for (const [evento, fn] of listeners) player.addListener(evento, fn);
     playerRef.current = player;
-    player.connect().catch(() => setStatus("Não foi possível conectar ao player do Spotify."));
+    player.connect().catch(() => setErro("Não foi possível conectar ao player do Spotify."));
     return () => {
       player.disconnect();
       playerRef.current = null;
@@ -187,58 +186,102 @@ export default function SpotifySdkPlayer({
         ? { context_uri: `spotify:playlist:${selection.id}` }
         : { uris: [`spotify:track:${selection.id}`] };
     playbackWithRefresh(`/v1/me/player/play?device_id=${encodeURIComponent(device)}`, body).catch((err: unknown) => {
-      if (err instanceof Error) setStatus(err.message);
+      if (err instanceof Error) setErro(err.message);
     });
   }, [connected, selection, ready]);
 
-  async function control(action: () => Promise<void>) {
+  async function control(action?: () => Promise<void>) {
+    if (!action) return;
     try {
       await action();
     } catch (err) {
-      if (err instanceof Error) setStatus(err.message);
+      if (err instanceof Error) setErro(err.message);
     }
   }
 
+  const titulo = selection?.titulo || (connected ? "Escolha uma música" : "Música do treino");
+  const sub = connected ? (ready ? (paused ? "Pausado" : "Tocando") : "Conectando…") : "Spotify";
+  const embedUrl = selection
+    ? `https://open.spotify.com/embed/${selection.tipo}/${encodeURIComponent(selection.id)}?utm_source=generator&theme=0`
+    : null;
+  const player = playerRef.current;
+
   return (
-    <section className={s.playerCompact}>
-      <div className={s.playerHead}>
-        <div>
-          <div className={s.playerEyebrow}>SPOTIFY NO TREINO</div>
-          <div className={s.playerTitle}>{selection?.titulo || "Player oficial"}</div>
-        </div>
-        <SpotifyConnect compact />
-      </div>
-      {connected ? (
-        <>
-          <div className={s.spotifyControls}>
-            <button type="button" onClick={() => control(() => playerRef.current?.previousTrack() || Promise.resolve())} disabled={!ready}>
-              Anterior
+    <section className={s.mini} aria-label="Player do Spotify">
+      <div className={s.row}>
+        <button
+          type="button"
+          className={s.info}
+          onClick={() => setAberto((v) => !v)}
+          aria-expanded={aberto}
+          aria-controls="spotify-mini-detalhes"
+        >
+          <span className={`${s.logo} ${connected && ready && !paused ? s.logoOn : ""}`} aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className={s.texts}>
+            <span className={s.sub}>{sub}</span>
+            <span className={s.title}>{titulo}</span>
+          </span>
+          <span className={`${s.chev} ${aberto ? s.chevOpen : ""}`} aria-hidden>
+            ▾
+          </span>
+        </button>
+
+        {connected ? (
+          <div className={s.controls}>
+            <button type="button" aria-label="Anterior" disabled={!ready} onClick={() => control(player?.previousTrack.bind(player))}>
+              ⏮
             </button>
-            <button type="button" onClick={() => control(() => playerRef.current?.togglePlay() || Promise.resolve())} disabled={!ready}>
-              {paused ? "Tocar" : "Pausar"}
+            <button
+              type="button"
+              className={s.play}
+              aria-label={paused ? "Tocar" : "Pausar"}
+              disabled={!ready}
+              onClick={() => control(player?.togglePlay.bind(player))}
+            >
+              {paused ? "▶" : "❚❚"}
             </button>
-            <button type="button" onClick={() => control(() => playerRef.current?.nextTrack() || Promise.resolve())} disabled={!ready}>
-              Próxima
+            <button type="button" aria-label="Próxima" disabled={!ready} onClick={() => control(player?.nextTrack.bind(player))}>
+              ⏭
             </button>
           </div>
-          <p className={s.playerNote}>{status} O Web Playback SDK exige Spotify Premium.</p>
-        </>
-      ) : (
-        <>
-          {selection && (
-            <SpotifyPlayer
-              spotifyId={selection.id}
-              titulo={selection.titulo}
-              tipo={selection.tipo}
-              compacto
+        ) : (
+          <SpotifyConnect className={s.connect} />
+        )}
+      </div>
+
+      {erro && !aberto && (
+        <p className={s.erro} role="status">
+          {erro}
+        </p>
+      )}
+
+      {aberto && (
+        <div id="spotify-mini-detalhes" className={s.body}>
+          {!connected && embedUrl && (
+            <iframe
+              src={embedUrl}
+              title={`Prévia de ${titulo} no Spotify`}
+              className={s.embed}
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
             />
           )}
-          <p className={s.playerNote}>
-            Sem conexão, o player é apenas uma prévia/embed. Conecte o Spotify Premium para ouvir faixas completas.
+          {erro && <p className={s.erro}>{erro}</p>}
+          <p className={s.note}>
+            {connected
+              ? "Tocando neste aparelho pelo Spotify. O player completo exige Premium."
+              : "Sem conectar, toca só a prévia. Conecte o Spotify Premium para ouvir as faixas completas."}
           </p>
-        </>
+          <div className={s.bodyFoot}>
+            <Link href="/aluno/jukebox">Abrir biblioteca</Link>
+            {connected && <SpotifyConnect className={s.sair} />}
+          </div>
+        </div>
       )}
-      {connected && !selection && <p className={s.playerNote}>Escolha uma faixa ou playlist na sua biblioteca.</p>}
     </section>
   );
 }

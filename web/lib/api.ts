@@ -20,25 +20,43 @@ export type GoogleConfig = {
 export const APP_TOKEN_KEY = "treino-express-app-token";
 export const AUTH_EVENT = "treino-express-auth";
 
-// Tokens de painel continuam em memória; o token do aluno fica somente na aba.
+// Tokens de painel continuam em memória. O do aluno fica no localStorage para
+// sobreviver à volta do login do Spotify, que no celular costuma abrir outra aba.
 const tokens: Partial<Record<Perfil, string>> = {};
 let googleConfigPromise: Promise<GoogleConfig> | null = null;
 
+function lerStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key) ?? window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 export function getAppToken(): string | null {
   if (typeof window === "undefined") return null;
-  return window.sessionStorage.getItem(APP_TOKEN_KEY);
+  return lerStorage(APP_TOKEN_KEY);
 }
 
 export function setAppToken(token: string): void {
   if (typeof window === "undefined") return;
-  window.sessionStorage.setItem(APP_TOKEN_KEY, token);
+  try {
+    window.localStorage.setItem(APP_TOKEN_KEY, token);
+  } catch {
+    window.sessionStorage.setItem(APP_TOKEN_KEY, token);
+  }
   tokens.aluno = token;
   window.dispatchEvent(new Event(AUTH_EVENT));
 }
 
 export function clearAppToken(): void {
   if (typeof window === "undefined") return;
-  window.sessionStorage.removeItem(APP_TOKEN_KEY);
+  try {
+    window.localStorage.removeItem(APP_TOKEN_KEY);
+    window.sessionStorage.removeItem(APP_TOKEN_KEY);
+  } catch {
+    /* storage bloqueado: nada a limpar */
+  }
   delete tokens.aluno;
   window.dispatchEvent(new Event(AUTH_EVENT));
 }

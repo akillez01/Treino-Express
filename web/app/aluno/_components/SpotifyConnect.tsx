@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { spotifyConfig, type SpotifyConfig } from "@/lib/api";
+import { spotifyConfig } from "@/lib/api";
 
 export const SPOTIFY_ACCESS_TOKEN_KEY = "treino-express:spotify-access-token";
 export const SPOTIFY_REFRESH_TOKEN_KEY = "treino-express:spotify-refresh-token";
@@ -10,6 +10,53 @@ export const SPOTIFY_VERIFIER_KEY = "treino-express:spotify-pkce-verifier";
 export const SPOTIFY_STATE_KEY = "treino-express:spotify-oauth-state";
 export const SPOTIFY_REDIRECT_URI_KEY = "treino-express:spotify-redirect-uri";
 export const SPOTIFY_AUTH_EVENT = "treino-express:spotify-auth";
+
+const ALL_KEYS = [
+  SPOTIFY_ACCESS_TOKEN_KEY,
+  SPOTIFY_REFRESH_TOKEN_KEY,
+  SPOTIFY_EXPIRES_AT_KEY,
+  SPOTIFY_VERIFIER_KEY,
+  SPOTIFY_STATE_KEY,
+  SPOTIFY_REDIRECT_URI_KEY,
+];
+
+// localStorage (e não sessionStorage): no celular o Spotify costuma devolver o
+// login em outra aba, e o verificador PKCE/state precisa estar lá.
+export const spotifyStore = {
+  get(key: string): string | null {
+    if (typeof window === "undefined") return null;
+    try {
+      return localStorage.getItem(key) ?? sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      sessionStorage.setItem(key, value);
+    }
+  },
+  remove(key: string) {
+    try {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    } catch {
+      /* storage bloqueado */
+    }
+  },
+};
+
+export function salvarTokensSpotify(token: {
+  access_token: string;
+  refresh_token?: string | null;
+  expires_in: number;
+}) {
+  spotifyStore.set(SPOTIFY_ACCESS_TOKEN_KEY, token.access_token);
+  if (token.refresh_token) spotifyStore.set(SPOTIFY_REFRESH_TOKEN_KEY, token.refresh_token);
+  spotifyStore.set(SPOTIFY_EXPIRES_AT_KEY, String(Date.now() + token.expires_in * 1000));
+}
 
 const base64Url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -29,61 +76,63 @@ async function challenge(verifier: string): Promise<string> {
 }
 
 export function spotifyConnected(): boolean {
-  return typeof window !== "undefined" && Boolean(sessionStorage.getItem(SPOTIFY_ACCESS_TOKEN_KEY));
+  return Boolean(spotifyStore.get(SPOTIFY_ACCESS_TOKEN_KEY));
 }
 
 export function clearSpotifySession() {
   if (typeof window === "undefined") return;
-  for (const key of [
-    SPOTIFY_ACCESS_TOKEN_KEY,
-    SPOTIFY_REFRESH_TOKEN_KEY,
-    SPOTIFY_EXPIRES_AT_KEY,
-    SPOTIFY_VERIFIER_KEY,
-    SPOTIFY_STATE_KEY,
-    SPOTIFY_REDIRECT_URI_KEY,
-  ]) {
-    sessionStorage.removeItem(key);
-  }
+  for (const key of ALL_KEYS) spotifyStore.remove(key);
   window.dispatchEvent(new Event(SPOTIFY_AUTH_EVENT));
 }
 
-export default function SpotifyConnect({ compact = false }: { compact?: boolean }) {
+/** Leva o aluno à tela de login do Spotify (Authorization Code + PKCE). */
+export async function iniciarLoginSpotify(): Promise<void> {
+  const spotify = await spotifyConfig();
+  if (!spotify.configured || !spotify.client_id) {
+    throw new Error("Spotify não está configurado neste servidor.");
+  }
+  const verifier = randomUrlSafe(64);
+  const state = randomUrlSafe(32);
+  spotifyStore.set(SPOTIFY_VERIFIER_KEY, verifier);
+  spotifyStore.set(SPOTIFY_STATE_KEY, state);
+  spotifyStore.set(SPOTIFY_REDIRECT_URI_KEY, spotify.redirect_uri);
+  const params = new URLSearchParams({
+    response_type: "code",
+    client_id: spotify.client_id,
+    redirect_uri: spotify.redirect_uri,
+    code_challenge_method: "S256",
+    code_challenge: await challenge(verifier),
+    scope: spotify.scopes,
+    state,
+  });
+  window.location.assign(`${spotify.authorize_url}?${params.toString()}`);
+}
+
+export function useSpotifyConnected(): boolean {
   const [connected, setConnected] = useState(false);
-  const [config, setConfig] = useState<SpotifyConfig | null>(null);
+  useEffect(() => {
+    const update = () => setConnected(spotifyConnected());
+    update();
+    window.addEventListener(SPOTIFY_AUTH_EVENT, update);
+    window.addEventListener("storage", update);
+    return () => {
+      window.removeEventListener(SPOTIFY_AUTH_EVENT, update);
+      window.removeEventListener("storage", update);
+    };
+  }, []);
+  return connected;
+}
+
+export default function SpotifyConnect({ className }: { className?: string }) {
+  const connected = useSpotifyConnected();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setConnected(spotifyConnected());
-    const update = () => setConnected(spotifyConnected());
-    window.addEventListener(SPOTIFY_AUTH_EVENT, update);
-    return () => window.removeEventListener(SPOTIFY_AUTH_EVENT, update);
-  }, []);
 
   async function connect() {
     setBusy(true);
     setError(null);
     try {
-      const spotify = config ?? (await spotifyConfig());
-      setConfig(spotify);
-      if (!spotify.configured || !spotify.client_id) {
-        throw new Error("Spotify não está configurado neste servidor.");
-      }
-      const verifier = randomUrlSafe(64);
-      const state = randomUrlSafe(32);
-      sessionStorage.setItem(SPOTIFY_VERIFIER_KEY, verifier);
-      sessionStorage.setItem(SPOTIFY_STATE_KEY, state);
-      sessionStorage.setItem(SPOTIFY_REDIRECT_URI_KEY, spotify.redirect_uri);
-      const params = new URLSearchParams({
-        response_type: "code",
-        client_id: spotify.client_id,
-        redirect_uri: spotify.redirect_uri,
-        code_challenge_method: "S256",
-        code_challenge: await challenge(verifier),
-        scope: spotify.scopes,
-        state,
-      });
-      window.location.assign(`${spotify.authorize_url}?${params.toString()}`);
+      await iniciarLoginSpotify();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível iniciar o login do Spotify.");
       setBusy(false);
@@ -92,22 +141,26 @@ export default function SpotifyConnect({ compact = false }: { compact?: boolean 
 
   if (connected) {
     return (
-      <button
-        type="button"
-        onClick={clearSpotifySession}
-        disabled={busy}
-        style={{ fontSize: compact ? 11 : 13 }}
-      >
-        Desconectar
+      <button type="button" className={className} onClick={clearSpotifySession}>
+        Sair
       </button>
     );
   }
   return (
-    <span>
-      <button type="button" onClick={connect} disabled={busy} style={{ fontSize: compact ? 11 : 13 }}>
-        {busy ? "Conectando..." : "Conectar Spotify"}
-      </button>
-      {error && <small>{error}</small>}
-    </span>
+    <button
+      type="button"
+      className={className}
+      onClick={connect}
+      disabled={busy}
+      title={error ?? undefined}
+      aria-describedby={error ? "spotify-connect-erro" : undefined}
+    >
+      {busy ? "Abrindo…" : error ? "Tentar de novo" : "Conectar"}
+      {error && (
+        <span id="spotify-connect-erro" className="sr-only">
+          {error}
+        </span>
+      )}
+    </button>
   );
 }

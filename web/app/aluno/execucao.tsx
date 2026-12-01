@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import { fmt } from "@/lib/format";
 import AjusteSheet from "./ajuste";
+import { ExercicioFigura } from "./_components/ExercicioFigura";
 import s from "./execucao.module.css";
 
 const CIRC = 496.4; // 2 * PI * 79 (raio do anel do cronômetro)
@@ -135,14 +136,7 @@ export default function Execucao({ treino, onSair }: { treino: Treino; onSair: (
         </div>
 
         <section className={s.card}>
-          <div className={s.figure}>
-            {ex.imagem_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={ex.imagem_url} alt={ex.nome} />
-            ) : (
-              <span aria-hidden>🏋</span>
-            )}
-          </div>
+          <ExercicioFigura exercicios={exs} indice={Math.min(idx, exs.length - 1)} descansando={rodando && resto > 0} />
           <div className={s.cardBody}>
             <div className={s.eyebrow}>EXERCÍCIO ATUAL</div>
             <h2 className={s.name}>{ex.nome}</h2>

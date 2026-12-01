@@ -1,0 +1,230 @@
+.mini {
+  --spotify: #1ed760;
+  width: min(100% - 24px, 460px);
+  margin: 8px auto 4px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 4px 6px 4px 4px;
+}
+
+.info {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+}
+
+.info:focus-visible,
+.controls button:focus-visible,
+.connect:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.logo {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  width: 28px;
+  height: 28px;
+  padding-bottom: 8px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--spotify) 16%, transparent);
+}
+
+.logo i {
+  width: 3px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--spotify);
+}
+
+.logo i:nth-child(2) {
+  height: 9px;
+}
+
+.logoOn i {
+  animation: eq 0.9s ease-in-out infinite alternate;
+}
+
+.logoOn i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+
+.logoOn i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+
+@keyframes eq {
+  from {
+    height: 3px;
+  }
+  to {
+    height: 12px;
+  }
+}
+
+.texts {
+  display: grid;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.sub {
+  color: var(--ink-66);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chev {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-66);
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+
+.chevOpen {
+  transform: rotate(180deg);
+}
+
+.controls {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.controls .play {
+  background: var(--accent);
+  color: var(--accent-on);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.controls button:disabled {
+  opacity: 0.4;
+}
+
+.connect {
+  flex: none;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--spotify);
+  color: #06130a;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.connect:disabled {
+  opacity: 0.6;
+}
+
+.body {
+  padding: 2px 10px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.embed {
+  display: block;
+  width: 100%;
+  height: 80px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 10px;
+}
+
+.note,
+.erro {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.note {
+  color: var(--ink-66);
+}
+
+.erro {
+  padding: 0 12px 8px;
+  color: #ffb4a8;
+}
+
+.body .erro {
+  padding: 0;
+}
+
+.bodyFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.bodyFoot a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sair {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-66);
+  font-size: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logoOn i {
+    animation: none;
+  }
+  .chev {
+    transition: none;
+  }
+}
