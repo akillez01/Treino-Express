@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: treino-express-api
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    dockerCommand: >-
+      sh -c 'uv run --no-dev alembic upgrade head &&
+      exec uv run --no-dev uvicorn app.main:app --host 0.0.0.0
+      --port "$PORT" --proxy-headers --forwarded-allow-ips="*"'
+    envVars:
+      - key: ENVIRONMENT
+        value: prod
+      - key: CORS_ORIGINS
+        value: '["https://treinoexpress.vercel.app"]'
+      - key: CORS_ORIGIN_REGEX
+        value: 'https://treinoexpress\.vercel\.app'
+      - key: ENABLE_DEMO_LOGIN
+        value: "false"
+      - key: PUBLIC_API_URL
+        value: https://treino-express-api.onrender.com
+      - key: PUBLIC_WEB_URL
+        value: https://treinoexpress.vercel.app
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATIONS_DATABASE_URL
+        sync: false
+      - key: APP_DB_PASSWORD
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SPOTIFY_CLIENT_ID
+        sync: false
+      - key: SPOTIFY_CLIENT_SECRET
+        sync: false
+      - key: SPOTIFY_REDIRECT_URI
+        value: https://treinoexpress.vercel.app/aluno/spotify/callback
+      - key: GOOGLE_LOGIN_ENABLED
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_DEFAULT_ACADEMIA_ID
+        sync: false
