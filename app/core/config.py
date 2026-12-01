@@ -63,6 +63,11 @@ class Settings(BaseSettings):
     spotify_market: str = "BR"
     spotify_redirect_uri: str = "http://localhost:3000/aluno/spotify/callback"
     spotify_scopes: str = "streaming user-read-email user-read-private"
+    # Player completo no app (Web Playback SDK) exige login do aluno no Spotify.
+    # Em Development Mode o Spotify só aceita 5 contas cadastradas à mão e a
+    # cota estendida é só para empresas com 250 mil+ usuários/mês: por isso
+    # fica desligado e o aluno toca pelo app do Spotify ("Abrir no Spotify").
+    spotify_connect_enabled: bool = False
 
     # WhatsApp Business Cloud API (Meta) — lembretes de sequência. Vazio = simulado.
     whatsapp_token: str = ""

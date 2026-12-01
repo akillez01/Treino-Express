@@ -78,10 +78,19 @@ export default function SpotifyPlayer({
           <div className={s.playerEyebrow}>{compacto ? "CONTINUAR OUVINDO" : "SEU PLAYER"}</div>
           {titulo && <div className={s.playerTitle}>{titulo}</div>}
         </div>
-        {compacto && (
+        {compacto ? (
           <Link href="/aluno/jukebox" className={s.playerLink}>
             Biblioteca
           </Link>
+        ) : (
+          <a
+            href={`https://open.spotify.com/${tipo}/${encodeURIComponent(id)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={s.playerLink}
+          >
+            Abrir no Spotify ↗
+          </a>
         )}
       </div>
       <iframe
@@ -92,7 +101,7 @@ export default function SpotifyPlayer({
         loading="lazy"
       />
       <p className={s.playerNote}>
-        Pressione play para começar. Uma conta Spotify e o Premium podem ser necessários.
+        Aqui toca a prévia. Em “Abrir no Spotify” a música completa segue tocando no app do Spotify enquanto você treina.
       </p>
     </section>
   );

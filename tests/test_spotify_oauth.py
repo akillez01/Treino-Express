@@ -17,6 +17,8 @@ async def test_spotify_config_nao_expoe_secret(client, monkeypatch):
         "redirect_uri": REDIRECT,
         "scopes": settings.spotify_scopes,
         "configured": True,
+        # player completo no app fica desligado: cota do Spotify só para 5 contas
+        "connect_enabled": False,
     }
     assert "super-secret" not in response.text
 

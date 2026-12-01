@@ -527,6 +527,7 @@ export type SpotifyConfig = {
   redirect_uri: string;
   scopes: string;
   configured: boolean;
+  connect_enabled?: boolean;
 };
 export type SpotifyToken = {
   access_token: string;

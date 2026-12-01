@@ -20,6 +20,7 @@ class SpotifyConfigOut(BaseModel):
     redirect_uri: str
     scopes: str
     configured: bool
+    connect_enabled: bool = False
 
 
 class SpotifyTokenIn(BaseModel):
@@ -106,6 +107,7 @@ async def spotify_config() -> SpotifyConfigOut:
         redirect_uri=settings.spotify_redirect_uri,
         scopes=settings.spotify_scopes,
         configured=bool(settings.spotify_client_id and settings.spotify_redirect_uri),
+        connect_enabled=settings.spotify_connect_enabled,
     )
 
 

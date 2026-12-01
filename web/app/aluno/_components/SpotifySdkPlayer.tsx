@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { renovarTokenSpotify, spotifyPlayback } from "@/lib/api";
+import { renovarTokenSpotify, spotifyConfig, spotifyPlayback } from "@/lib/api";
 import { type SpotifySelection } from "../jukebox/SpotifyPlayer";
 import SpotifyConnect, {
   SPOTIFY_ACCESS_TOKEN_KEY,
@@ -113,6 +113,13 @@ export default function SpotifySdkPlayer({
   const [erro, setErro] = useState<string | null>(null);
   const [sdkReady, setSdkReady] = useState(false);
   const [aberto, setAberto] = useState(false);
+  const [podeConectar, setPodeConectar] = useState(false);
+
+  useEffect(() => {
+    spotifyConfig()
+      .then((c) => setPodeConectar(Boolean(c.connect_enabled)))
+      .catch(() => setPodeConectar(false));
+  }, []);
 
   useEffect(() => {
     if (!connected) {
@@ -205,6 +212,9 @@ export default function SpotifySdkPlayer({
     ? `https://open.spotify.com/embed/${selection.tipo}/${encodeURIComponent(selection.id)}?utm_source=generator&theme=0`
     : null;
   const player = playerRef.current;
+  const linkSpotify = selection
+    ? `https://open.spotify.com/${selection.tipo}/${encodeURIComponent(selection.id)}`
+    : "https://open.spotify.com";
 
   return (
     <section className={s.mini} aria-label="Player do Spotify">
@@ -248,8 +258,16 @@ export default function SpotifySdkPlayer({
               ⏭
             </button>
           </div>
-        ) : (
+        ) : podeConectar ? (
           <SpotifyConnect className={s.connect} />
+        ) : selection ? (
+          <a className={s.connect} href={linkSpotify} target="_blank" rel="noopener noreferrer">
+            Abrir no Spotify ↗
+          </a>
+        ) : (
+          <Link className={s.connect} href="/aluno/jukebox">
+            Escolher
+          </Link>
         )}
       </div>
 
@@ -274,7 +292,9 @@ export default function SpotifySdkPlayer({
           <p className={s.note}>
             {connected
               ? "Tocando neste aparelho pelo Spotify. O player completo exige Premium."
-              : "Sem conectar, toca só a prévia. Conecte o Spotify Premium para ouvir as faixas completas."}
+              : podeConectar
+                ? "Sem conectar, toca só a prévia. Conecte o Spotify Premium para ouvir as faixas completas."
+                : "Aqui toca a prévia. Para ouvir completo, toque em “Abrir no Spotify”: a música segue tocando no app do Spotify enquanto você treina."}
           </p>
           <div className={s.bodyFoot}>
             <Link href="/aluno/jukebox">Abrir biblioteca</Link>
