@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.security import create_access_token
+from app.db.session import AsyncSessionLocal
 from app.db.tenant import tenant_session
 from app.models.aluno import Aluno
 
@@ -22,6 +23,7 @@ class TokenOut(BaseModel):
     academia_id: str | None = None
     aluno_id: str | None = None
     tela_id: str | None = None
+    academia_nome: str | None = None
 
 
 class GoogleConfigOut(BaseModel):
@@ -177,6 +179,35 @@ async def login_google(body: GoogleCredentialIn) -> TokenOut:
         access_token=token,
         academia_id=str(aluno.academia_id),
         aluno_id=str(aluno.id),
+    )
+
+
+@router.post("/google/gestor", response_model=TokenOut)
+async def login_google_gestor(body: GoogleCredentialIn) -> TokenOut:
+    """Login do painel da academia. Só entra quem foi cadastrado em `gestores`
+    (scripts/criar_gestor.py); não há autocadastro de gestor."""
+    if not settings.google_login_enabled:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Login do Google não está habilitado.")
+    claims = await _verify_google_credential(body.credential)
+    async with AsyncSessionLocal() as db:
+        linha = (
+            await db.execute(
+                text("SELECT gestor_id, academia_id, academia_nome FROM gestor_por_email(:email)"),
+                {"email": claims["email"]},
+            )
+        ).first()
+    if linha is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Este e-mail Google não é gestor de nenhuma academia ativa.",
+        )
+    token = create_access_token(
+        subject=str(linha.gestor_id), type="gestor", academia_id=linha.academia_id
+    )
+    return TokenOut(
+        access_token=token,
+        academia_id=str(linha.academia_id),
+        academia_nome=linha.academia_nome,
     )
 
 

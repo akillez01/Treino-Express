@@ -3,7 +3,9 @@
 import type { ReactNode } from "react";
 import PanelShell from "@/app/_components/PanelShell";
 import s from "@/app/_components/panel.module.css";
-import { telasAcademia, useApi } from "@/lib/api";
+import { clearGestorSessao, telasAcademia, useApi } from "@/lib/api";
+import GestorGate, { useGestorSessao } from "./GestorGate";
+import g from "./gestor.module.css";
 
 const ABAS = [
   { href: "/academia", label: "Visão geral", exact: true },
@@ -26,10 +28,43 @@ function TelasOnline() {
   );
 }
 
-export default function AcademiaLayout({ children }: { children: ReactNode }) {
+const sigla = (nome: string) =>
+  nome
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join("");
+
+function Painel({ children }: { children: ReactNode }) {
+  const sessao = useGestorSessao();
+  const nome = sessao?.academia || "Iron Factory";
   return (
-    <PanelShell logo="IF" titulo="Iron Factory" subtitulo="Painel da academia" abas={ABAS} status={<TelasOnline />}>
+    <PanelShell
+      logo={sigla(nome)}
+      titulo={nome}
+      subtitulo="Painel da academia"
+      abas={ABAS}
+      status={
+        <>
+          <TelasOnline />
+          {sessao?.logado && (
+            <button type="button" className={g.sair} onClick={clearGestorSessao}>
+              Sair
+            </button>
+          )}
+        </>
+      }
+    >
       {children}
     </PanelShell>
+  );
+}
+
+export default function AcademiaLayout({ children }: { children: ReactNode }) {
+  return (
+    <GestorGate>
+      <Painel>{children}</Painel>
+    </GestorGate>
   );
 }

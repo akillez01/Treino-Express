@@ -49,6 +49,43 @@ export function setAppToken(token: string): void {
   window.dispatchEvent(new Event(AUTH_EVENT));
 }
 
+export const GESTOR_TOKEN_KEY = "treino-express-gestor-token";
+export const GESTOR_ACADEMIA_KEY = "treino-express-gestor-academia";
+export const GESTOR_AUTH_EVENT = "treino-express-gestor-auth";
+
+export function getGestorToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return lerStorage(GESTOR_TOKEN_KEY);
+}
+
+export function getGestorAcademia(): string | null {
+  if (typeof window === "undefined") return null;
+  return lerStorage(GESTOR_ACADEMIA_KEY);
+}
+
+export function setGestorSessao(token: string, academiaNome?: string | null): void {
+  try {
+    window.localStorage.setItem(GESTOR_TOKEN_KEY, token);
+    if (academiaNome) window.localStorage.setItem(GESTOR_ACADEMIA_KEY, academiaNome);
+  } catch {
+    /* storage bloqueado: segue só em memória */
+  }
+  tokens.gestor = token;
+  window.dispatchEvent(new Event(GESTOR_AUTH_EVENT));
+}
+
+export function clearGestorSessao(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(GESTOR_TOKEN_KEY);
+    window.localStorage.removeItem(GESTOR_ACADEMIA_KEY);
+  } catch {
+    /* storage bloqueado */
+  }
+  delete tokens.gestor;
+  window.dispatchEvent(new Event(GESTOR_AUTH_EVENT));
+}
+
 export function clearAppToken(): void {
   if (typeof window === "undefined") return;
   try {
@@ -96,16 +133,22 @@ export function useGoogleLoginConfig(): {
 }
 
 async function obterToken(perfil: Perfil): Promise<string> {
-  const guardado = perfil === "aluno" ? getAppToken() : tokens[perfil];
+  const guardado =
+    perfil === "aluno" ? getAppToken() : perfil === "gestor" ? tokens.gestor ?? getGestorToken() : tokens[perfil];
   if (guardado) return guardado;
-  if (perfil === "aluno") {
+  if (perfil === "aluno" || perfil === "gestor") {
     const google = await obterGoogleConfig();
     if (google.enabled) {
-      throw new ApiError("Faça login com Google para acessar o app do aluno.");
+      throw new ApiError(
+        perfil === "aluno"
+          ? "Faça login com Google para acessar o app do aluno."
+          : "Entre com Google para acessar o painel da academia.",
+        401,
+      );
     }
   }
   const res = await fetch(`${API_BASE}/v1/auth/demo?perfil=${perfil}`, { method: "POST" });
-  if (!res.ok) throw new Error(`Login indisponível (${res.status})`);
+  if (!res.ok) throw new ApiError(`Login indisponível (${res.status}).`, res.status);
   const { access_token } = (await res.json()) as { access_token: string };
   tokens[perfil] = access_token;
   return access_token;
@@ -139,6 +182,7 @@ export async function api<T>(perfil: Perfil, path: string, init: RequestInit = {
     }
     if (res.status === 401 && tentativa === 0) {
       if (perfil === "aluno") clearAppToken();
+      else if (perfil === "gestor") clearGestorSessao();
       else delete tokens[perfil];
       continue;
     }
