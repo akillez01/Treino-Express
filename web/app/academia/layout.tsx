@@ -3,9 +3,8 @@
 import type { ReactNode } from "react";
 import PanelShell from "@/app/_components/PanelShell";
 import s from "@/app/_components/panel.module.css";
-import { clearGestorSessao, telasAcademia, useApi } from "@/lib/api";
-import GestorGate, { useGestorSessao } from "./GestorGate";
-import g from "./gestor.module.css";
+import PainelGate, { SairPainel, usePainelSessao } from "@/app/_components/PainelGate";
+import { telasAcademia, useApi } from "@/lib/api";
 
 const ABAS = [
   { href: "/academia", label: "Visão geral", exact: true },
@@ -37,8 +36,8 @@ const sigla = (nome: string) =>
     .join("");
 
 function Painel({ children }: { children: ReactNode }) {
-  const sessao = useGestorSessao();
-  const nome = sessao?.academia || "Iron Factory";
+  const sessao = usePainelSessao("gestor");
+  const nome = sessao?.nome || "Iron Factory";
   return (
     <PanelShell
       logo={sigla(nome)}
@@ -48,11 +47,7 @@ function Painel({ children }: { children: ReactNode }) {
       status={
         <>
           <TelasOnline />
-          {sessao?.logado && (
-            <button type="button" className={g.sair} onClick={clearGestorSessao}>
-              Sair
-            </button>
-          )}
+          <SairPainel perfil="gestor" />
         </>
       }
     >
@@ -63,8 +58,8 @@ function Painel({ children }: { children: ReactNode }) {
 
 export default function AcademiaLayout({ children }: { children: ReactNode }) {
   return (
-    <GestorGate>
+    <PainelGate perfil="gestor">
       <Painel>{children}</Painel>
-    </GestorGate>
+    </PainelGate>
   );
 }

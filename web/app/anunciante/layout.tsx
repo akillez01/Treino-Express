@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import PainelGate, { SairPainel } from "@/app/_components/PainelGate";
 import PanelShell from "@/app/_components/PanelShell";
 import { faturamentoAnunciante, useApi } from "@/lib/api";
 import { initials } from "@/lib/format";
@@ -25,8 +26,21 @@ function Conta() {
 
 export default function AnuncianteLayout({ children }: { children: ReactNode }) {
   return (
-    <PanelShell logo="IA" titulo="Iron Ads" subtitulo="Painel do anunciante" abas={ABAS} status={<Conta />}>
-      {children}
-    </PanelShell>
+    <PainelGate perfil="anunciante">
+      <PanelShell
+        logo="IA"
+        titulo="Iron Ads"
+        subtitulo="Painel do anunciante"
+        abas={ABAS}
+        status={
+          <>
+            <Conta />
+            <SairPainel perfil="anunciante" />
+          </>
+        }
+      >
+        {children}
+      </PanelShell>
+    </PainelGate>
   );
 }

@@ -49,41 +49,41 @@ export function setAppToken(token: string): void {
   window.dispatchEvent(new Event(AUTH_EVENT));
 }
 
-export const GESTOR_TOKEN_KEY = "treino-express-gestor-token";
-export const GESTOR_ACADEMIA_KEY = "treino-express-gestor-academia";
-export const GESTOR_AUTH_EVENT = "treino-express-gestor-auth";
+export type PerfilPainel = "gestor" | "anunciante";
+export const PAINEL_AUTH_EVENT = "treino-express-painel-auth";
+const painelKey = (perfil: PerfilPainel, campo: "token" | "nome") => `treino-express-${perfil}-${campo}`;
 
-export function getGestorToken(): string | null {
+export function getPainelToken(perfil: PerfilPainel): string | null {
   if (typeof window === "undefined") return null;
-  return lerStorage(GESTOR_TOKEN_KEY);
+  return tokens[perfil] ?? lerStorage(painelKey(perfil, "token"));
 }
 
-export function getGestorAcademia(): string | null {
+export function getPainelNome(perfil: PerfilPainel): string | null {
   if (typeof window === "undefined") return null;
-  return lerStorage(GESTOR_ACADEMIA_KEY);
+  return lerStorage(painelKey(perfil, "nome"));
 }
 
-export function setGestorSessao(token: string, academiaNome?: string | null): void {
+export function setPainelSessao(perfil: PerfilPainel, token: string, nome?: string | null): void {
   try {
-    window.localStorage.setItem(GESTOR_TOKEN_KEY, token);
-    if (academiaNome) window.localStorage.setItem(GESTOR_ACADEMIA_KEY, academiaNome);
+    window.localStorage.setItem(painelKey(perfil, "token"), token);
+    if (nome) window.localStorage.setItem(painelKey(perfil, "nome"), nome);
   } catch {
     /* storage bloqueado: segue só em memória */
   }
-  tokens.gestor = token;
-  window.dispatchEvent(new Event(GESTOR_AUTH_EVENT));
+  tokens[perfil] = token;
+  window.dispatchEvent(new Event(PAINEL_AUTH_EVENT));
 }
 
-export function clearGestorSessao(): void {
+export function clearPainelSessao(perfil: PerfilPainel): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem(GESTOR_TOKEN_KEY);
-    window.localStorage.removeItem(GESTOR_ACADEMIA_KEY);
+    window.localStorage.removeItem(painelKey(perfil, "token"));
+    window.localStorage.removeItem(painelKey(perfil, "nome"));
   } catch {
     /* storage bloqueado */
   }
-  delete tokens.gestor;
-  window.dispatchEvent(new Event(GESTOR_AUTH_EVENT));
+  delete tokens[perfil];
+  window.dispatchEvent(new Event(PAINEL_AUTH_EVENT));
 }
 
 export function clearAppToken(): void {
@@ -133,19 +133,18 @@ export function useGoogleLoginConfig(): {
 }
 
 async function obterToken(perfil: Perfil): Promise<string> {
-  const guardado =
-    perfil === "aluno" ? getAppToken() : perfil === "gestor" ? tokens.gestor ?? getGestorToken() : tokens[perfil];
+  const guardado = perfil === "aluno" ? getAppToken() : getPainelToken(perfil);
   if (guardado) return guardado;
-  if (perfil === "aluno" || perfil === "gestor") {
-    const google = await obterGoogleConfig();
-    if (google.enabled) {
-      throw new ApiError(
-        perfil === "aluno"
-          ? "Faça login com Google para acessar o app do aluno."
-          : "Entre com Google para acessar o painel da academia.",
-        401,
-      );
-    }
+  const google = await obterGoogleConfig();
+  if (google.enabled) {
+    throw new ApiError(
+      perfil === "aluno"
+        ? "Faça login com Google para acessar o app do aluno."
+        : perfil === "gestor"
+          ? "Entre com Google para acessar o painel da academia."
+          : "Entre com Google para acessar o painel do anunciante.",
+      401,
+    );
   }
   const res = await fetch(`${API_BASE}/v1/auth/demo?perfil=${perfil}`, { method: "POST" });
   if (!res.ok) throw new ApiError(`Login indisponível (${res.status}).`, res.status);
@@ -182,8 +181,7 @@ export async function api<T>(perfil: Perfil, path: string, init: RequestInit = {
     }
     if (res.status === 401 && tentativa === 0) {
       if (perfil === "aluno") clearAppToken();
-      else if (perfil === "gestor") clearGestorSessao();
-      else delete tokens[perfil];
+      else clearPainelSessao(perfil);
       continue;
     }
     if (!res.ok) {

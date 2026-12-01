@@ -27,7 +27,12 @@ declare global {
   }
 }
 
-export type LoginResposta = { access_token: string; academia_id?: string; academia_nome?: string | null };
+export type LoginResposta = {
+  access_token: string;
+  academia_id?: string;
+  academia_nome?: string | null;
+  anunciante_nome?: string | null;
+};
 
 function loadGoogleScript(onReady: () => void): () => void {
   if (window.google?.accounts?.id) {
