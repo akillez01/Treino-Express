@@ -8,6 +8,7 @@ from app.models.anunciante import Anunciante
 from app.models.biblioteca import AlunoBibliotecaFaixa, AlunoBibliotecaPlaylist
 from app.models.campanha import CampanhaAd
 from app.models.exercicio import Exercicio
+from app.models.ficha import Ficha, FichaDivisao, FichaItem, TreinoSerie
 from app.models.financeiro import CreditoAnunciante, Lancamento, Repasse
 from app.models.jukebox import Faixa, JukeboxPedido
 from app.models.metrica import Impressao, Scan
@@ -23,6 +24,10 @@ __all__ = [
     "AlunoBibliotecaPlaylist",
     "CampanhaAd",
     "Exercicio",
+    "Ficha",
+    "FichaDivisao",
+    "FichaItem",
+    "TreinoSerie",
     "CreditoAnunciante",
     "Lancamento",
     "Repasse",

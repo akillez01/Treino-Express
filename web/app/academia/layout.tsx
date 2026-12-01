@@ -9,6 +9,7 @@ import { telasAcademia, useApi } from "@/lib/api";
 const ABAS = [
   { href: "/academia", label: "Visão geral", exact: true },
   { href: "/academia/alunos", label: "Alunos" },
+  { href: "/academia/fichas", label: "Fichas" },
   { href: "/academia/financeiro", label: "Financeiro" },
   { href: "/academia/telas", label: "Telas" },
   { href: "/academia/lembretes", label: "Lembretes" },

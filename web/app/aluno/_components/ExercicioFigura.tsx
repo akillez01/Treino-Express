@@ -11,18 +11,20 @@ export type Modo = "animar" | "inicio" | "fim";
 /** Demonstração animada: alterna posição inicial e final em ciclo suave. */
 export function DemoExercicio({
   imagemUrl,
+  imagens,
   nome,
   modo = "animar",
   ajuste = "cover",
   className,
 }: {
   imagemUrl: string | null;
+  imagens?: string[] | null;
   nome: string;
   modo?: Modo;
   ajuste?: "cover" | "contain";
   className?: string;
 }) {
-  const { quadros, fallback } = midiaExercicio(imagemUrl);
+  const { quadros, fallback } = midiaExercicio(imagemUrl, imagens);
   const refA = useRef<HTMLImageElement>(null);
   const refB = useRef<HTMLImageElement>(null);
   const primeiro = quadros?.[0];
@@ -70,7 +72,12 @@ export function ExercicioFigura({ exercicio, onAbrir }: { exercicio: Exercicio; 
       aria-haspopup="dialog"
       aria-label={`Ver como fazer ${exercicio.nome}`}
     >
-      <DemoExercicio key={exercicio.ordem} imagemUrl={exercicio.imagem_url} nome={exercicio.nome} />
+      <DemoExercicio
+        key={exercicio.ordem}
+        imagemUrl={exercicio.imagem_url}
+        imagens={exercicio.imagens}
+        nome={exercicio.nome}
+      />
     </button>
   );
 }
@@ -90,7 +97,8 @@ export function Visualizador({
   const fecharRef = useRef<HTMLButtonElement>(null);
   const toque = useRef<{ x: number; y: number } | null>(null);
   const ex = exercicios[i];
-  const { guia } = midiaExercicio(ex.imagem_url);
+  const { guia } = midiaExercicio(ex.imagem_url, ex.imagens);
+  const musculos = guia?.musculos ?? ex.musculos ?? [];
 
   const irPara = useCallback(
     (alvo: number) => {
@@ -157,7 +165,14 @@ export function Visualizador({
             ‹
           </button>
           <div key={ex.ordem} className={direcao === "dir" ? s.entraDir : direcao === "esq" ? s.entraEsq : s.entra}>
-            <DemoExercicio imagemUrl={ex.imagem_url} nome={ex.nome} modo={modo} ajuste="contain" className={s.demoGrande} />
+            <DemoExercicio
+              imagemUrl={ex.imagem_url}
+              imagens={ex.imagens}
+              nome={ex.nome}
+              modo={modo}
+              ajuste="contain"
+              className={s.demoGrande}
+            />
           </div>
           <button
             type="button"
@@ -193,15 +208,17 @@ export function Visualizador({
           <span>{ex.descanso_segundos}s descanso</span>
         </div>
 
-        {guia && (
+        {musculos.length > 0 && (
+          <div className={s.musculos}>
+            {musculos.map((m, n) => (
+              <span key={m} className={n === 0 ? s.musculoPrincipal : ""}>
+                {m}
+              </span>
+            ))}
+          </div>
+        )}
+        {guia ? (
           <>
-            <div className={s.musculos}>
-              {guia.musculos.map((m, n) => (
-                <span key={m} className={n === 0 ? s.musculoPrincipal : ""}>
-                  {m}
-                </span>
-              ))}
-            </div>
             <h3 className={s.secao}>Como fazer</h3>
             <ol className={s.passos}>
               {guia.passos.map((p) => (
@@ -213,11 +230,22 @@ export function Visualizador({
               {guia.cuidado}
             </p>
           </>
+        ) : (
+          (ex.instrucoes_en?.length ?? 0) > 0 && (
+            <details className={s.original}>
+              <summary>Instruções originais (inglês)</summary>
+              <ol className={s.passos}>
+                {ex.instrucoes_en!.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ol>
+            </details>
+          )
         )}
 
         <div className={s.trilha} role="tablist" aria-label="Exercícios do treino">
           {exercicios.map((e, n) => {
-            const capa = midiaExercicio(e.imagem_url).quadros?.[0] ?? e.imagem_url;
+            const capa = midiaExercicio(e.imagem_url, e.imagens).quadros?.[0] ?? e.imagem_url;
             return (
               <button
                 key={e.ordem}

@@ -114,7 +114,7 @@ export default function AjusteSheet({
                     <span className={s.altImg}>
                       {a.imagem_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={capaExercicio(a.imagem_url)} alt="" />
+                        <img src={capaExercicio(a.imagem_url) ?? undefined} alt="" />
                       ) : null}
                     </span>
                     <span className={s.altTxt}>

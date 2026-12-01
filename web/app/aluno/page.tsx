@@ -6,6 +6,8 @@ import { gerarTreino, getAppToken, useGoogleLoginConfig, type Treino } from "@/l
 import AlunoTabs from "./_components/AlunoTabs";
 import GoogleLogin from "./_components/GoogleLogin";
 import Execucao from "./execucao";
+import ExecucaoFicha from "./execucaoFicha";
+import MinhaFicha from "./_components/MinhaFicha";
 import s from "./aluno.module.css";
 
 const FOCOS = [
@@ -51,7 +53,13 @@ export default function Home() {
     }
   }
 
-  if (treino) return <Execucao treino={treino} onSair={() => setTreino(null)} />;
+  if (treino)
+    return treino.ficha_letra ? (
+      <ExecucaoFicha treino={treino} onSair={() => setTreino(null)} />
+    ) : (
+      <Execucao treino={treino} onSair={() => setTreino(null)} />
+    );
+  const logado = !googleConfig?.enabled || autenticado;
 
   return (
     <main className={s.page}>
@@ -74,6 +82,9 @@ export default function Home() {
         </header>
 
         {!carregandoLogin && <GoogleLogin />}
+
+        {!carregandoLogin && logado && <MinhaFicha onIniciar={setTreino} />}
+        {!carregandoLogin && logado && <h2 className={s.secaoRapido}>Treino rápido</h2>}
 
         {!googleConfig?.enabled || autenticado ? <section className={s.card}>
           <div className={s.cardRow}>

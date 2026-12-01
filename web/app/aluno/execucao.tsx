@@ -258,7 +258,7 @@ export default function Execucao({ treino, onSair }: { treino: Treino; onSair: (
   );
 }
 
-function Resumo({ treino, onSair }: { treino: Treino; onSair: () => void }) {
+export function Resumo({ treino, onSair }: { treino: Treino; onSair: () => void }) {
   const [r, setR] = useState<ResumoTreino | null>(null);
   const [esforco, setEsforco] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);

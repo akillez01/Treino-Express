@@ -294,6 +294,110 @@ const GUIAS: Record<string, GuiaExercicio> = {
     ],
     cuidado: "Punhos alinhados com o antebraço: não deixe dobrarem para trás.",
   },
+  "biceps-maquina": {
+    musculos: ["Bíceps", "Antebraço"],
+    passos: [
+      "Ajuste o banco para que os cotovelos fiquem alinhados com o eixo da máquina.",
+      "Apoie a parte de trás dos braços na almofada e segure as pegadas.",
+      "Dobre os cotovelos trazendo as pegadas em direção aos ombros.",
+      "Volte devagar até quase estender os braços.",
+    ],
+    cuidado: "Não tire os braços do apoio nem jogue o tronco para trás.",
+  },
+  "supino-inclinado-halteres": {
+    musculos: ["Peitoral superior", "Ombro anterior", "Tríceps"],
+    passos: [
+      "Deite no banco inclinado (30° a 45°) com um halter em cada mão na altura do peito.",
+      "Empurre os halteres para cima até estender os braços, aproximando-os no alto.",
+      "Desça devagar até os halteres ficarem ao lado do peito.",
+    ],
+    cuidado: "Cotovelos levemente abaixo da linha dos ombros, não abertos a 90°.",
+  },
+  "triceps-inverso": {
+    musculos: ["Tríceps"],
+    passos: [
+      "De frente para a polia alta, segure a barra com as palmas viradas para cima.",
+      "Cole os cotovelos ao lado do corpo.",
+      "Empurre a barra para baixo até estender os braços.",
+      "Volte devagar até os antebraços ficarem paralelos ao chão.",
+    ],
+    cuidado: "Com a pegada invertida use menos carga e mantenha os punhos firmes.",
+  },
+  "abdominal-infra": {
+    musculos: ["Abdômen inferior"],
+    passos: [
+      "Deite de costas com as mãos ao lado do corpo e as pernas dobradas no ar.",
+      "Contraia o abdômen e leve os joelhos em direção ao peito, tirando o quadril do chão.",
+      "Desça devagar até a posição inicial, sem apoiar os pés.",
+    ],
+    cuidado: "Quem sobe é o quadril: não dê impulso com as pernas.",
+  },
+  bicicleta: {
+    musculos: ["Cardio", "Quadríceps", "Panturrilha"],
+    passos: [
+      "Ajuste o banco para que o joelho fique levemente dobrado com o pedal embaixo.",
+      "Pedale num ritmo em que consiga falar frases curtas.",
+      "Mantenha o tronco firme e os ombros relaxados até o fim do tempo.",
+    ],
+    cuidado: "Banco baixo demais força o joelho: ajuste antes de começar.",
+  },
+  esteira: {
+    musculos: ["Cardio", "Pernas"],
+    passos: [
+      "Suba com a esteira parada e prenda a trava de segurança na roupa.",
+      "Comece devagar e aumente a velocidade até um ritmo confortável.",
+      "Caminhe ou corra com o tronco ereto, sem se apoiar nas barras.",
+      "Nos últimos minutos, reduza a velocidade para desacelerar.",
+    ],
+    cuidado: "Não segure nas barras laterais: isso tira o trabalho das pernas.",
+  },
+  abdutora: {
+    musculos: ["Glúteo médio", "Abdutores"],
+    passos: [
+      "Sente com as costas apoiadas e as almofadas na parte de fora dos joelhos.",
+      "Abra as pernas empurrando as almofadas para fora.",
+      "Segure um instante e volte devagar, sem deixar o peso bater.",
+    ],
+    cuidado: "Mantenha o quadril no banco e não use impulso do tronco.",
+  },
+  "agachamento-hack": {
+    musculos: ["Quadríceps", "Glúteos"],
+    passos: [
+      "Apoie as costas e os ombros na máquina, pés na plataforma na largura do quadril.",
+      "Solte as travas e desça dobrando os joelhos até uns 90°.",
+      "Empurre a plataforma com os calcanhares para subir.",
+    ],
+    cuidado: "Joelhos na direção dos pés: não deixe que entrem para dentro.",
+  },
+  "agachamento-sumo": {
+    musculos: ["Glúteos", "Adutores", "Quadríceps"],
+    passos: [
+      "Afaste bem os pés, pontas viradas para fora, segurando o halter com as duas mãos.",
+      "Desça dobrando joelhos e quadril, com o tronco ereto.",
+      "Suba empurrando o chão com os calcanhares e contraia o glúteo no alto.",
+    ],
+    cuidado: "Joelhos sempre na direção das pontas dos pés.",
+  },
+  "gluteo-maquina": {
+    musculos: ["Glúteos", "Posterior de coxa"],
+    passos: [
+      "Prenda a tornozeleira no cabo ou posicione o pé no apoio da máquina.",
+      "Segure firme e mantenha o abdômen contraído.",
+      "Leve a perna para trás estendendo o quadril e aperte o glúteo no final.",
+      "Volte devagar sem encostar o peso.",
+    ],
+    cuidado: "Não arqueie a lombar para subir a perna mais alto.",
+  },
+  prancha: {
+    musculos: ["Abdômen", "Lombar", "Ombros"],
+    passos: [
+      "Apoie os antebraços no chão com os cotovelos embaixo dos ombros.",
+      "Estenda as pernas e apoie as pontas dos pés.",
+      "Mantenha o corpo reto da cabeça aos calcanhares, abdômen contraído.",
+      "Segure o tempo da série respirando normalmente.",
+    ],
+    cuidado: "Quadril nem alto nem caído: o corpo forma uma linha reta.",
+  },
 };
 
 /** "/exercicios/supino-com-barra.png" -> "supino-com-barra" */
@@ -308,17 +412,23 @@ export type MidiaExercicio = {
   fallback: string | null;
 };
 
-export function midiaExercicio(imagemUrl: string | null | undefined): MidiaExercicio {
+export function midiaExercicio(
+  imagemUrl: string | null | undefined,
+  imagens?: string[] | null,
+): MidiaExercicio {
   const slug = slugDaImagem(imagemUrl);
   const guia = slug ? (GUIAS[slug] ?? null) : null;
-  return {
-    quadros: slug && guia ? [`/exercicios/demo/${slug}-0.webp`, `/exercicios/demo/${slug}-1.webp`] : null,
-    guia,
-    fallback: imagemUrl ?? null,
-  };
+  if (slug && guia) {
+    return { quadros: [`/exercicios/demo/${slug}-0.webp`, `/exercicios/demo/${slug}-1.webp`], guia, fallback: imagemUrl ?? null };
+  }
+  // biblioteca importada: as duas fotos vêm da API (CDN do Free Exercise DB)
+  if (imagens && imagens.length >= 2) {
+    return { quadros: [imagens[0], imagens[1]], guia: null, fallback: imagens[0] };
+  }
+  return { quadros: null, guia: null, fallback: imagemUrl ?? imagens?.[0] ?? null };
 }
 
 /** Foto da posição inicial, para miniaturas estáticas. */
-export function capaExercicio(imagemUrl: string): string {
-  return midiaExercicio(imagemUrl).quadros?.[0] ?? imagemUrl;
+export function capaExercicio(imagemUrl: string | null, imagens?: string[] | null): string | null {
+  return midiaExercicio(imagemUrl, imagens).quadros?.[0] ?? imagemUrl ?? imagens?.[0] ?? null;
 }

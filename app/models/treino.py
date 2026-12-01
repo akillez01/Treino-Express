@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ForeignKey,
+    Integer,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -38,6 +39,10 @@ class Treino(Base):
     foco: Mapped[str] = mapped_column(FocoMuscular, nullable=False)
     iniciado_em: Mapped[datetime] = mapped_column(server_default=text("now()"))
     concluido_em: Mapped[datetime | None] = mapped_column()
+    ficha_divisao_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ficha_divisoes.id", ondelete="SET NULL")
+    )
+    descanso_aparelhos_s: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 class TreinoExercicio(Base):
@@ -61,6 +66,15 @@ class TreinoExercicio(Base):
     # NULL = usa o descanso padrão do exercício; o aluno pode personalizar (15-300 s).
     descanso_segundos: Mapped[int | None] = mapped_column(SmallInteger)
     concluido_em: Mapped[datetime | None] = mapped_column()
+    # Preenchidos quando o treino vem de uma ficha do professor (migration 0013)
+    nome_exibicao: Mapped[str | None] = mapped_column(Text)
+    aparelho: Mapped[str | None] = mapped_column(Text)
+    series_total: Mapped[int | None] = mapped_column(SmallInteger)
+    repeticoes: Mapped[str | None] = mapped_column(Text)
+    duracao_s: Mapped[int | None] = mapped_column(Integer)
+    series_feitas: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, server_default=text("0")
+    )
 
 
 class Descanso(Base):

@@ -18,6 +18,18 @@ class ExercicioOut(BaseModel):
     carga: str | None = None
     imagem_url: str | None = None
     descanso_segundos: int = 60
+    # Campos da biblioteca e da ficha do professor (vazios no treino rápido)
+    exercicio_id: UUID | None = None
+    tipo: str = "forca"
+    imagens: list[str] = []
+    musculos: list[str] = []
+    instrucoes_en: list[str] = []
+    aparelho: str | None = None
+    series_total: int | None = None
+    repeticoes: str | None = None
+    duracao_s: int | None = None
+    series_feitas: int = 0
+    concluido: bool = False
 
 
 class TreinoOut(BaseModel):
@@ -26,6 +38,8 @@ class TreinoOut(BaseModel):
     foco: str
     exercicios: list[ExercicioOut]
     descanso_segundos: int
+    ficha_letra: str | None = None
+    descanso_aparelhos_s: int | None = None
 
 
 class AnuncioStubOut(BaseModel):

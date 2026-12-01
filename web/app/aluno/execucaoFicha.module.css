@@ -1,0 +1,457 @@
+.verFicha {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.card {
+  display: grid;
+  gap: 14px;
+  padding: 10px 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+}
+
+.info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px;
+}
+
+.aparelho {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--accent-on);
+  line-height: 1;
+}
+
+.aparelho small {
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.aparelho b {
+  margin-top: -6px;
+  font-size: 28px;
+  font-weight: 900;
+}
+
+.nomeBloco {
+  flex: 1;
+  min-width: 0;
+}
+
+.nome {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.prescricao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 4px;
+}
+
+.prescricao span {
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.prescricao small {
+  color: var(--ink-66);
+  font-size: 12px;
+}
+
+.comoFazer {
+  flex: none;
+  align-self: flex-start;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.series {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.series span {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.serieFeita {
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+.serieAtual {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  color: var(--accent);
+}
+
+.serieFalta {
+  background: var(--surface-2);
+  color: var(--ink-66);
+}
+
+.controle {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.campos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.passo {
+  display: grid;
+  gap: 6px;
+}
+
+.passo > span {
+  color: var(--ink-66);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.passo > div {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  height: 60px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.passo button {
+  height: 100%;
+  border: 0;
+  background: var(--surface-2);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.passo input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.passo input:focus {
+  outline: none;
+}
+
+.passo > div:focus-within {
+  border-color: var(--accent);
+}
+
+.pular {
+  display: block;
+  margin: 18px auto 0;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--ink-66);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- descanso ---------- */
+.descanso {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  text-align: center;
+}
+
+.descansoRotulo {
+  color: var(--ink-66);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.anel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+}
+
+.anelTexto {
+  position: absolute;
+  font-size: 54px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.depois {
+  margin: 0;
+  color: var(--ink-66);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.depois b {
+  color: var(--ink);
+}
+
+.descansoBotoes {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.descansoBotoes > * {
+  margin: 0 !important;
+}
+
+.proximo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.proximo > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.proximo small {
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.proximo b {
+  font-size: 16px;
+}
+
+.proximo span span {
+  color: var(--ink-66);
+  font-size: 12px;
+}
+
+.proximoFoto {
+  display: block;
+  flex: none;
+  width: 72px;
+  height: 52px;
+  border-radius: 12px;
+  background: #1b1d21;
+  overflow: hidden;
+}
+
+.proximoFoto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.oferta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid color-mix(in oklch, #ff6b2c 40%, transparent);
+  border-radius: 18px;
+  background: color-mix(in oklch, #ff6b2c 8%, var(--surface));
+  text-align: left;
+}
+
+.ofertaDesconto {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: #ff6b2c;
+  color: #1a0c05;
+  line-height: 1;
+}
+
+.ofertaDesconto b {
+  font-size: 18px;
+}
+
+.ofertaDesconto small {
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.oferta p {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.oferta p small {
+  color: var(--ink-66);
+  font-size: 11px;
+}
+
+/* ---------- lista da ficha ---------- */
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: end center;
+  background: rgba(5, 6, 7, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.lista {
+  width: min(100%, 520px);
+  max-height: 88dvh;
+  overflow-y: auto;
+  padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+}
+
+.lista ol {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listaTopo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 18px;
+}
+
+.listaTopo button {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  text-align: left;
+}
+
+.linha:disabled {
+  opacity: 0.45;
+}
+
+.linhaAtual {
+  border-color: var(--accent);
+}
+
+.linhaAparelho {
+  flex: none;
+  width: 32px;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.linhaTxt {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.linhaTxt b {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linhaTxt small {
+  color: var(--ink-66);
+  font-size: 12px;
+}
+
+.linhaStatus {
+  flex: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.verFicha:focus-visible,
+.comoFazer:focus-visible,
+.passo button:focus-visible,
+.linha:focus-visible,
+.pular:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

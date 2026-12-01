@@ -237,6 +237,7 @@ export function useApi<T>(chave: string, buscar: () => Promise<T>): Estado<T> {
 }
 
 // ---------------- App do aluno ----------------
+export type TipoExercicio = "forca" | "cardio" | "isometria";
 export type Exercicio = {
   ordem: number;
   nome: string;
@@ -244,6 +245,18 @@ export type Exercicio = {
   carga: string | null;
   imagem_url: string | null;
   descanso_segundos: number;
+  // vindos da biblioteca e da ficha do professor
+  exercicio_id?: string | null;
+  tipo?: TipoExercicio;
+  imagens?: string[];
+  musculos?: string[];
+  instrucoes_en?: string[];
+  aparelho?: string | null;
+  series_total?: number | null;
+  repeticoes?: string | null;
+  duracao_s?: number | null;
+  series_feitas?: number;
+  concluido?: boolean;
 };
 export type Treino = {
   treino_id: string;
@@ -251,6 +264,8 @@ export type Treino = {
   foco: string;
   exercicios: Exercicio[];
   descanso_segundos: number;
+  ficha_letra?: string | null;
+  descanso_aparelhos_s?: number | null;
 };
 export type Concluido = { proximo_ordem: number | null; treino_concluido: boolean };
 export type Anuncio = {
@@ -726,3 +741,96 @@ export const enviarLembretes = (alunoIds: string[] | null) =>
     "/v1/academia/lembretes/enviar",
     { method: "POST", body: JSON.stringify({ aluno_ids: alunoIds }) },
   );
+
+// ---------------- Fichas de treino (professor) ----------------
+export type CatalogoExercicio = {
+  id: string;
+  nome: string;
+  nome_en: string | null;
+  foco: string;
+  tipo: TipoExercicio;
+  equipamento: string | null;
+  musculos: string[];
+  imagens: string[];
+  series_padrao: string;
+  principal: boolean;
+};
+export type FichaItemIn = {
+  exercicio_id: string;
+  nome_exibicao?: string | null;
+  aparelho?: string | null;
+  series?: number | null;
+  repeticoes?: string | null;
+  duracao_s?: number | null;
+  carga?: string | null;
+  observacao?: string | null;
+};
+export type FichaDivisaoIn = { letra: string; dias: number[]; itens: FichaItemIn[] };
+export type FichaIn = {
+  professor?: string | null;
+  cref?: string | null;
+  objetivo?: string | null;
+  restricao?: string | null;
+  observacao?: string | null;
+  descanso_series_s: number;
+  descanso_aparelhos_s: number;
+  valida_ate?: string | null;
+  divisoes: FichaDivisaoIn[];
+};
+export type FichaItem = FichaItemIn & {
+  id: string;
+  ordem: number;
+  exercicio_nome: string;
+  nome: string;
+  tipo: TipoExercicio;
+  imagens: string[];
+  imagem_url: string | null;
+  musculos: string[];
+  prescricao: string;
+};
+export type FichaDivisao = {
+  id: string;
+  letra: string;
+  dias: number[];
+  itens: FichaItem[];
+  ultimo_treino_em: string | null;
+};
+export type Ficha = Omit<FichaIn, "divisoes"> & {
+  id: string;
+  aluno_id: string;
+  aluno_nome: string | null;
+  vencida: boolean;
+  atualizada_em: string;
+  divisoes: FichaDivisao[];
+  hoje_divisao_id: string | null;
+  proxima_divisao_id: string | null;
+};
+export type AlunoBusca = { id: string; nome: string; email: string; tem_ficha: boolean };
+
+export const buscarExercicios = (q: string) =>
+  api<CatalogoExercicio[]>("gestor", `/v1/academia/exercicios?q=${encodeURIComponent(q)}&limite=20`);
+export const alunosParaFicha = (q: string) =>
+  api<AlunoBusca[]>("gestor", `/v1/academia/fichas/alunos?q=${encodeURIComponent(q)}`);
+export async function fichaDoAluno(alunoId: string): Promise<Ficha | null> {
+  try {
+    return await api<Ficha>("gestor", `/v1/academia/alunos/${alunoId}/ficha`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+export const salvarFicha = (alunoId: string, ficha: FichaIn) =>
+  api<Ficha>("gestor", `/v1/academia/alunos/${alunoId}/ficha`, { method: "PUT", body: JSON.stringify(ficha) });
+export const excluirFicha = (alunoId: string) =>
+  api<void>("gestor", `/v1/academia/alunos/${alunoId}/ficha`, { method: "DELETE" });
+
+export const minhaFicha = () => api<Ficha | null>("aluno", "/v1/ficha");
+export const iniciarDivisao = (divisaoId: string) =>
+  api<Treino>("aluno", `/v1/treinos/ficha/${divisaoId}`, { method: "POST" });
+export const registrarSerie = (treinoId: string, ordem: number, carga_kg: number | null, repeticoes: number | null) =>
+  api<Treino>("aluno", `/v1/treinos/${treinoId}/exercicio/${ordem}/serie`, {
+    method: "POST",
+    body: JSON.stringify({ carga_kg, repeticoes }),
+  });
+
+export const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;

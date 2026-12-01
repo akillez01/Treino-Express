@@ -365,6 +365,25 @@
   font-weight: 800;
 }
 
+.original {
+  margin-top: 16px;
+  color: var(--ink-66);
+}
+
+.original summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.original .passos {
+  margin-top: 10px;
+}
+
+.original .passos li {
+  font-size: 13px;
+}
+
 .cuidado {
   display: grid;
   gap: 2px;

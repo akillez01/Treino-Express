@@ -6,6 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.exercicio import Exercicio
+from app.models.ficha import FichaDivisao
 from app.models.treino import Descanso, Treino, TreinoExercicio
 from app.schemas.treino import (
     AjusteIn,
@@ -31,7 +32,7 @@ async def gerar_treino(
 
     result = await db.execute(
         select(Exercicio)
-        .where(Exercicio.foco == foco, Exercicio.ativo.is_(True))
+        .where(Exercicio.foco == foco, Exercicio.ativo.is_(True), Exercicio.rapido.is_(True))
         .order_by(Exercicio.ordem_preferencial)
         .limit(qtd)
     )
@@ -77,14 +78,32 @@ async def montar_treino(db: AsyncSession, treino_id: UUID) -> TreinoOut:
     exercicios = [
         ExercicioOut(
             ordem=te.ordem,
-            nome=ex.nome,
+            nome=te.nome_exibicao or ex.nome,
             series=te.series,
             carga=te.carga,
             imagem_url=ex.imagem_url,
             descanso_segundos=te.descanso_segundos or ex.descanso_segundos,
+            exercicio_id=ex.id,
+            tipo=ex.tipo,
+            imagens=ex.imagens or [],
+            musculos=ex.musculos or [],
+            instrucoes_en=ex.instrucoes_en or [],
+            aparelho=te.aparelho,
+            series_total=te.series_total,
+            repeticoes=te.repeticoes,
+            duracao_s=te.duracao_s,
+            series_feitas=te.series_feitas,
+            concluido=te.concluido_em is not None,
         )
         for te, ex in rows
     ]
+    letra = None
+    if treino.ficha_divisao_id is not None:
+        letra = (
+            await db.execute(
+                select(FichaDivisao.letra).where(FichaDivisao.id == treino.ficha_divisao_id)
+            )
+        ).scalar_one_or_none()
     return TreinoOut(
         treino_id=treino.id,
         minutos=treino.minutos_disponiveis,
@@ -93,6 +112,8 @@ async def montar_treino(db: AsyncSession, treino_id: UUID) -> TreinoOut:
         descanso_segundos=exercicios[0].descanso_segundos
         if exercicios
         else DESCANSO_PADRAO_SEGUNDOS,
+        ficha_letra=letra,
+        descanso_aparelhos_s=treino.descanso_aparelhos_s,
     )
 
 
@@ -140,13 +161,21 @@ async def concluir_exercicio(
     te.concluido_em = datetime.now(UTC)
     await db.flush()
 
-    proximo = await db.execute(
-        select(TreinoExercicio.ordem)
-        .where(TreinoExercicio.treino_id == treino_id, TreinoExercicio.ordem > ordem)
-        .order_by(TreinoExercicio.ordem)
-        .limit(1)
+    # Próximo pendente depois deste; se não houver, o primeiro pendente antes
+    # (o aluno pode ter pulado um aparelho ocupado). Sem pendentes, acabou.
+    pendentes = list(
+        (
+            await db.execute(
+                select(TreinoExercicio.ordem)
+                .where(
+                    TreinoExercicio.treino_id == treino_id,
+                    TreinoExercicio.concluido_em.is_(None),
+                )
+                .order_by(TreinoExercicio.ordem)
+            )
+        ).scalars()
     )
-    proximo_ordem = proximo.scalar_one_or_none()
+    proximo_ordem = next((o for o in pendentes if o > ordem), pendentes[0] if pendentes else None)
 
     if proximo_ordem is None:
         treino = await db.get(Treino, treino_id)
@@ -195,6 +224,7 @@ async def alternativas(db: AsyncSession, *, treino_id: UUID, ordem: int) -> list
             .where(
                 Exercicio.foco == treino.foco,
                 Exercicio.ativo.is_(True),
+                Exercicio.rapido.is_(True),
                 Exercicio.id.not_in(no_treino),
             )
             .order_by(Exercicio.ordem_preferencial, Exercicio.nome)

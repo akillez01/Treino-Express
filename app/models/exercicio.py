@@ -1,7 +1,7 @@
 import uuid
 
 from sqlalchemy import Boolean, CheckConstraint, ForeignKey, SmallInteger, Text, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -43,3 +43,19 @@ class Exercicio(Base):
         SmallInteger, nullable=False, server_default=text("100")
     )
     ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    # 'forca' (séries x repetições), 'cardio' (minutos) ou 'isometria' (segundos por série)
+    tipo: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'forca'"))
+    # Biblioteca importada (migration 0014). `rapido` = entra no treino rápido por foco.
+    rapido: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    fonte_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    nome_en: Mapped[str | None] = mapped_column(Text)
+    musculos: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'")
+    )
+    instrucoes_en: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'")
+    )
+    imagens: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'")
+    )
+    busca: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
