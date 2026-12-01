@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AUTH_EVENT, clearAppToken, getAppToken, setAppToken, useGoogleLoginConfig } from "@/lib/api";
+import { AUTH_EVENT, clearAppToken, entrarDemo, getAppToken, setAppToken, useGoogleLoginConfig } from "@/lib/api";
 import GoogleSignIn from "@/app/_components/GoogleSignIn";
 import s from "../aluno.module.css";
 
@@ -10,6 +10,20 @@ export default function GoogleLogin(): React.ReactElement | null {
   const router = useRouter();
   const { config } = useGoogleLoginConfig();
   const [autenticado, setAutenticado] = useState(false);
+  const [entrandoDemo, setEntrandoDemo] = useState(false);
+  const [erroDemo, setErroDemo] = useState<string | null>(null);
+
+  async function demo() {
+    setEntrandoDemo(true);
+    setErroDemo(null);
+    try {
+      setAppToken((await entrarDemo("aluno")).access_token);
+    } catch (e) {
+      setErroDemo(e instanceof Error ? e.message : "Demonstração indisponível");
+    } finally {
+      setEntrandoDemo(false);
+    }
+  }
 
   useEffect(() => {
     const atualizar = () => setAutenticado(Boolean(getAppToken()));
@@ -42,6 +56,14 @@ export default function GoogleLogin(): React.ReactElement | null {
           router.push("/aluno");
         }}
       />
+      {config.demo && (
+        <>
+          <button type="button" className={s.demoBtn} onClick={demo} disabled={entrandoDemo}>
+            {entrandoDemo ? "Abrindo…" : "Ver demonstração do app"}
+          </button>
+          {erroDemo && <p className={s.loginError}>{erroDemo}</p>}
+        </>
+      )}
       <small>O login do Google é da conta Treino Express. Spotify Connect é separado.</small>
     </div>
   );

@@ -32,6 +32,8 @@ class GoogleConfigOut(BaseModel):
     enabled: bool
     client_id: str
     hosted_domain: str = ""
+    # botões "Ver demonstração" nas telas de login
+    demo: bool = False
 
 
 class GoogleCredentialIn(BaseModel):
@@ -48,6 +50,7 @@ async def google_config() -> GoogleConfigOut:
         enabled=bool(settings.google_login_enabled and settings.google_client_id),
         client_id=settings.google_client_id,
         hosted_domain=settings.google_allowed_hosted_domain,
+        demo=settings.enable_demo_login,
     )
 
 
@@ -244,26 +247,51 @@ async def login_google_anunciante(body: GoogleCredentialIn) -> TokenOut:
 async def login_demo(
     perfil: Literal["aluno", "gestor", "anunciante", "tela"] = "aluno",
 ) -> TokenOut:
-    """Token de demonstração por perfil — só existe com ENABLE_DEMO_LOGIN=true.
-    Enquanto o login real (usuário e senha) não existe, cada perfil aponta para
-    a academia/aluno/anunciante demo definidos em settings."""
+    """Sessão de demonstração por perfil (só com ENABLE_DEMO_LOGIN=true), para
+    apresentar o sistema sem conta Google. Gestor e anunciante entram só leitura
+    (ver `get_current_user`); o aluno demo pode treinar normalmente."""
     if not settings.enable_demo_login:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     academia_id = uuid.UUID(settings.demo_academia_id)
+    async with AsyncSessionLocal() as db:
+        nomes = (
+            await db.execute(
+                text(
+                    "SELECT (SELECT nome FROM academias WHERE id = :a) AS academia, "
+                    "(SELECT nome FROM anunciantes WHERE id = :n) AS anunciante"
+                ),
+                {"a": academia_id, "n": uuid.UUID(settings.demo_anunciante_id)},
+            )
+        ).one()
     if perfil == "tela":
         tela_id = uuid.UUID(settings.demo_tela_id)
-        token = create_access_token(subject=str(tela_id), type="tela", academia_id=academia_id)
+        token = create_access_token(
+            subject=str(tela_id), type="tela", academia_id=academia_id, demo=True
+        )
         return TokenOut(access_token=token, academia_id=str(academia_id), tela_id=str(tela_id))
     if perfil == "anunciante":
         anunciante_id = uuid.UUID(settings.demo_anunciante_id)
-        token = create_access_token(subject=str(anunciante_id), type="anunciante")
-    elif perfil == "gestor":
-        token = create_access_token(
-            subject=str(academia_id), type="gestor", academia_id=academia_id
+        token = create_access_token(subject=str(anunciante_id), type="anunciante", demo=True)
+        return TokenOut(
+            access_token=token,
+            anunciante_id=str(anunciante_id),
+            anunciante_nome=f"{nomes.anunciante} (demonstração)" if nomes.anunciante else None,
         )
-    else:
-        aluno_id = uuid.UUID(settings.demo_aluno_id)
+    nome_academia = f"{nomes.academia} (demonstração)" if nomes.academia else None
+    if perfil == "gestor":
         token = create_access_token(
-            subject=str(aluno_id), type="aluno", academia_id=academia_id, aluno_id=aluno_id
+            subject=str(academia_id), type="gestor", academia_id=academia_id, demo=True
         )
-    return TokenOut(access_token=token)
+        return TokenOut(
+            access_token=token, academia_id=str(academia_id), academia_nome=nome_academia
+        )
+    aluno_id = uuid.UUID(settings.demo_aluno_id)
+    token = create_access_token(
+        subject=str(aluno_id), type="aluno", academia_id=academia_id, aluno_id=aluno_id, demo=True
+    )
+    return TokenOut(
+        access_token=token,
+        academia_id=str(academia_id),
+        aluno_id=str(aluno_id),
+        academia_nome=nome_academia,
+    )

@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import GoogleSignIn from "./GoogleSignIn";
 import {
   PAINEL_AUTH_EVENT,
+  entrarDemo,
   clearPainelSessao,
   getPainelNome,
   getPainelToken,
@@ -58,6 +59,20 @@ export default function PainelGate({ perfil, children }: { perfil: PerfilPainel;
   const sessao = usePainelSessao(perfil);
   const { config, carregando } = useGoogleLoginConfig();
   const t = TEXTOS[perfil];
+  const [entrandoDemo, setEntrandoDemo] = useState(false);
+  const [erroDemo, setErroDemo] = useState<string | null>(null);
+
+  async function demo() {
+    setEntrandoDemo(true);
+    setErroDemo(null);
+    try {
+      const r = await entrarDemo(perfil);
+      setPainelSessao(perfil, r.access_token, r.academia_nome ?? r.anunciante_nome);
+    } catch (e) {
+      setErroDemo(e instanceof Error ? e.message : "Demonstração indisponível");
+      setEntrandoDemo(false);
+    }
+  }
 
   if (!sessao || carregando) return <main className={s.tela} aria-busy="true" />;
   if (sessao.logado || !config?.enabled) return <>{children}</>;
@@ -76,6 +91,18 @@ export default function PainelGate({ perfil, children }: { perfil: PerfilPainel;
           erroClassName={s.erro}
           onToken={(r) => setPainelSessao(perfil, r.access_token, r.academia_nome ?? r.anunciante_nome)}
         />
+        {config.demo && (
+          <>
+            <div className={s.ou}>
+              <span>ou</span>
+            </div>
+            <button type="button" className={s.demo} onClick={demo} disabled={entrandoDemo}>
+              {entrandoDemo ? "Abrindo…" : "Ver demonstração"}
+            </button>
+            <small>Painel de exemplo, só para visualizar. Nada é alterado.</small>
+            {erroDemo && <p className={s.erro}>{erroDemo}</p>}
+          </>
+        )}
         <small>
           Ainda não tem acesso? Peça ao suporte do Treino Express. <Link href="/">Voltar ao início</Link>
         </small>

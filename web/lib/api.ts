@@ -15,6 +15,7 @@ export type GoogleConfig = {
   enabled: boolean;
   client_id: string;
   hosted_domain: string;
+  demo?: boolean;
 };
 
 export const APP_TOKEN_KEY = "treino-express-app-token";
@@ -834,3 +835,15 @@ export const registrarSerie = (treinoId: string, ordem: number, carga_kg: number
   });
 
 export const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
+
+export type SessaoDemo = {
+  access_token: string;
+  academia_nome?: string | null;
+  anunciante_nome?: string | null;
+};
+/** Entra no perfil de demonstração (gestor e anunciante só leitura). */
+export async function entrarDemo(perfil: "aluno" | "gestor" | "anunciante"): Promise<SessaoDemo> {
+  const res = await fetch(`${API_BASE}/v1/auth/demo?perfil=${perfil}`, { method: "POST" });
+  if (!res.ok) throw new ApiError("Demonstração indisponível no momento.", res.status);
+  return (await res.json()) as SessaoDemo;
+}

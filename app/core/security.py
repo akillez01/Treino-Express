@@ -22,6 +22,8 @@ class TokenPayload(BaseModel):
     type: TokenType
     academia_id: uuid.UUID | None = None
     aluno_id: uuid.UUID | None = None
+    # Sessão de demonstração: painéis de gestor e anunciante ficam só leitura
+    demo: bool = False
     exp: int
     iat: int
 
@@ -32,6 +34,7 @@ def create_access_token(
     type: TokenType,
     academia_id: uuid.UUID | None = None,
     aluno_id: uuid.UUID | None = None,
+    demo: bool = False,
 ) -> str:
     now = datetime.now(UTC)
     expires = now + timedelta(minutes=_EXPIRE_MINUTES[type])
@@ -43,6 +46,8 @@ def create_access_token(
         "iat": int(now.timestamp()),
         "exp": int(expires.timestamp()),
     }
+    if demo:
+        payload["demo"] = True
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 

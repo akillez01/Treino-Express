@@ -74,3 +74,45 @@
   font-size: 12px;
   white-space: nowrap;
 }
+
+.ou {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  color: var(--ink-66);
+  font-size: 12px;
+}
+
+.ou::before,
+.ou::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.demo {
+  width: 100%;
+  max-width: 280px;
+  height: 44px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.demo:hover {
+  background: color-mix(in oklch, var(--accent) 12%, transparent);
+}
+
+.demo:disabled {
+  opacity: 0.6;
+}
+
+.demo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

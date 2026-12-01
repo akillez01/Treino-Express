@@ -15,8 +15,9 @@ services:
         value: '["https://treinoexpress.vercel.app"]'
       - key: CORS_ORIGIN_REGEX
         value: 'https://treinoexpress\.vercel\.app'
+      # Botões "Ver demonstração": painéis só leitura, aluno demo treina.
       - key: ENABLE_DEMO_LOGIN
-        value: "false"
+        value: "true"
       - key: PUBLIC_API_URL
         value: https://treino-express-api.onrender.com
       - key: PUBLIC_WEB_URL

@@ -279,3 +279,19 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
+
+.demoBtn {
+  width: 100%;
+  max-width: 280px;
+  height: 42px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.demoBtn:disabled {
+  opacity: 0.6;
+}
